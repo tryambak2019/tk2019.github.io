@@ -1,0 +1,71 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Testing Two GPTQ Kernel Optimizations on Blackwell—and Publishing the Negative Results — Tryambak Kaushik" currentPath="/writing/gptq-blackwell-negative-results/" description="Independent validation of two vLLM GPTQ optimizations on RTX PRO 6000 Blackwell, with raw results and limitations.">
+<article class="article-shell">
+<header class="article-hero">
+<p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>GPU kernel validation</p>
+<p class="eyebrow">vLLM · GPU inference · Independent validation</p>
+<h1>Testing Two GPTQ Kernel Optimizations on Blackwell—<em>and Publishing the Negative Results.</em></h1>
+<p class="dek">Two plausible changes to vLLM's 4-bit GPTQ path lost in independent experiments on an RTX PRO 6000 Blackwell. The results helped rule out changes that looked promising on a different GPU.</p>
+<div class="article-meta"><span>Tryambak Kaushik</span><span>December 2026</span><span>RTX PRO 6000 · sm_120</span><span>Measured kernel paths, not serving throughput</span></div>
+</header>
+<div class="article-layout">
+<aside class="article-rail"><p>On this page</p><a href="#question">The question</a><a href="#splitk">Split-K</a><a href="#cutoff">Reconstruction cutoff</a><a href="#method">Method</a><a href="#limits">Limits</a><a href="#outcome">Outcome</a><a href="#sources">Sources</a></aside>
+<div class="article-body">
+<section id="question"><p class="section-number">01 · The question</p><h2>Does an optimization still win on another GPU?</h2>
+<p>Optimizing one component of a CUDA kernel does not guarantee a faster kernel. Removing atomic updates may also remove useful parallelism; a dispatch cutoff tuned for one GPU may choose the wrong algorithm on another.</p>
+<p>Ian George (<a class="article-link" href="https://github.com/FireHorseAutumn">FireHorseAutumn</a>) proposed two 4-bit GPTQ changes in vLLM based on work with an RTX 5060 Laptop GPU. I performed independent spot checks on an NVIDIA RTX PRO 6000 Blackwell Server Edition, also CUDA compute capability 12.0 (<code>sm_120</code>), at its default and enforced 600 W power ceiling.</p>
+<blockquote>We tested whether the changes improved measured latency—not whether the hypotheses sounded convincing.</blockquote>
+<div class="insight-row"><div><strong>4.922× slower</strong><span>Split-K cap at M=1</span></div><div><strong>18.33% slower</strong><span>Reconstruct at M=50</span></div><div><strong>2 closed PRs</strong><span>Neither optimization merged</span></div></div>
+</section>
+<section id="splitk"><p class="section-number">02 · <a href="https://github.com/vllm-project/vllm/pull/67795">PR #67795</a></p><h2>Less atomic contention, less parallelism.</h2>
+<p>At K=4096 with 128-row K tiles, the original fused GPTQ path exposes 32 K-split blocks. The proposal capped that dimension at four blocks, letting each block process several tiles before performing output atomics. Fewer atomic contributors might reduce contention, but they also mean fewer blocks available to schedule.</p>
+<div class="formula-card"><span>Kernel shape</span><code>4-bit GPTQ · M=1 · K=N=4096 · group size=128</code></div>
+<table class="evidence-table"><caption>Median GPU latency; seven trials of 100 repetitions per arm.</caption><thead><tr><th>Arm</th><th>Latency</th><th>Relative L2</th></tr></thead><tbody><tr><td>Original A</td><td>16.640 µs</td><td>0.0009221</td></tr><tr><td>Cap four</td><td>81.824 µs</td><td>0.0004965</td></tr><tr><td>Original B</td><td>16.608 µs</td><td>0.0009705</td></tr></tbody></table>
+<p>The baseline bookends average <strong>16.624 µs</strong>. The proposed cap took <strong>4.922 times longer</strong> (+392.2%). Baseline drift was just 0.192%. All three variants passed the relative-L2 correctness threshold of 0.01 against an FP32-dequantized reference.</p>
+<p>The performance loss is consistent with reduced K-split parallelism outweighing lower atomic fan-in for this shape. That is a hypothesis about mechanism, not a verified hardware-counter diagnosis: no Nsight Compute stall/occupancy profile was collected.</p>
+<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795/results/m1-sm120-20261123">Raw results and checksums ↗</a></p>
+</section>
+<section id="cutoff"><p class="section-number">03 · <a href="https://github.com/vllm-project/vllm/pull/67794">PR #67794</a></p><h2>A single compute capability was not a sufficient dispatch rule.</h2>
+<p>The second proposal lowered the 4-bit GPTQ fused-to-reconstruct cutoff from <code>M &gt; 50</code> to <code>M &gt; 32</code> for <code>sm_120</code>. The fused path dequantizes inside its custom GEMM; the reconstruct path expands the weights and then calls cuBLAS.</p>
+<p>I built forced-fused and forced-reconstruct Release variants from one pinned PR source to compare both paths directly at M=32, 50 and 64, with K=N=4096 and group size 128.</p>
+<table class="evidence-table"><caption>Median GPU path time, µs. Fused is the mean of the two bookend medians.</caption><thead><tr><th>M</th><th>Fused</th><th>Reconstruct</th><th>Penalty</th></tr></thead><tbody><tr><td>32</td><td>40.096</td><td>57.634</td><td>+43.74%</td></tr><tr><td>50</td><td>52.585</td><td>62.225</td><td>+18.33%</td></tr><tr><td>64</td><td>53.924</td><td>62.978</td><td>+16.79%</td></tr></tbody></table>
+<p><strong>M=50 is the consequential row:</strong> the original threshold uses fused there, while the proposed threshold would choose reconstruction, measured <strong>18.33% slower</strong> on this GPU. At M=32 both policies use fused; at M=64 both use reconstruction. Those two rows show comparative path costs, not new regressions introduced by the cutoff.</p>
+<p>All nine checks passed numerical correctness; maximum relative L2 was 0.0009798114. The fused baseline's bookend drift was 0.161%, 0.276% and 0.019% for the three shapes. These data disprove the safety of a universal cutoff of 32 for the tested configuration, but do not establish the best policy for every Blackwell GPU.</p>
+<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794/results/cutoff-sm120-20261203">Raw results and checksums ↗</a></p>
+</section>
+<section id="method"><p class="section-number">04 · Method</p><h2>Make it possible to report a loss.</h2>
+<div class="mechanism-grid"><div><b>1</b><h3>Pin source and builds</h3><p>Compile targeted Release variants for sm_120, saving commit identities and extension hashes.</p></div><div><b>2</b><h3>Bookend comparisons</h3><p>Run baseline–candidate–baseline to detect temporal drift.</p></div><div><b>3</b><h3>Stabilize and time</h3><p>Use a 60-second ramp per arm, then seven trials of 100 repetitions using FlashInfer CUPTI, CUDA graphs and cold L2.</p></div><div><b>4</b><h3>Reject incorrect output</h3><p>Check relative L2 below 0.01 against an FP32-dequantized reference.</p></div></div>
+<p>Both experiments reported PyTorch 2.14.0+cu132, CUDA 13.2 and CUPTI Python 13.5.0. The split-K run recorded NVIDIA driver 610.57.04; the cutoff run recorded 620.70.06. Do not treat their absolute latencies as a single matched experiment.</p>
+<p>Earlier runs that did not meet the required CUPTI/cold-L2 protocol were excluded. The referenced evidence directories contain reproducible scripts, raw trial JSON and checksums. A 600 W <em>limit</em> does not imply the GPU consumed 600 W during the benchmarks.</p>
+</section>
+<section id="limits"><p class="section-number">05 · Limits</p><h2>What these results do not prove.</h2>
+<p><strong>No serving benchmark.</strong> These timings measure isolated GPTQ kernel paths, not deployed throughput, TTFT, inter-token latency or the default vLLM kernel selected for a model.</p>
+<p><strong>No universal Blackwell conclusion.</strong> The experiments cover selected synthetic shapes on one RTX PRO 6000. Sharing <code>sm_120</code> does not imply identical GPU bandwidth, cache or performance.</p>
+<p><strong>No identified stall cause.</strong> Without Nsight Compute occupancy, register and atomic-stall counters, the explanation of split-K slowdown remains plausible rather than proven.</p>
+<p><strong>No optimal cutoff calculation.</strong> Three M values and one K/N/group-size combination cannot calibrate a hardware-wide dispatch threshold.</p>
+</section>
+<section id="outcome"><p class="section-number">06 · Outcome</p><h2>A useful result can be a change we do not ship.</h2>
+<p>Ian invited an unrestricted-GPU test of the split-K proposal; I published the negative M=1 result in <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67795#issuecomment-7090428679">#67795</a>. I then ran the requested desktop-Blackwell spot check for <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67794">#67794</a>. Ian agreed the compute-capability-only cutoff was not defensible.</p>
+<p>Both PRs subsequently closed without merging. On December 12, Ian explained that the available measurements did not support a replacement cutoff. He mentioned <a class="article-link" href="https://github.com/vllm-project/vllm/pull/73517">#73517</a>, a proposal to remove the old path, as relevant future context—not proof that removal had merged.</p>
+<blockquote>Performance engineering includes knowing when not to ship an optimization.</blockquote>
+<p>My contribution was independent build and benchmark validation, numerical checks and published evidence. Ian authored the proposals. These experiments did not produce a faster kernel or a merged optimization.</p>
+</section>
+<section id="sources" class="credit-box"><p class="section-number">Credit &amp; provenance</p><h2>Source artifacts, not just claims.</h2>
+<p>Thanks to <a class="article-link" href="https://github.com/FireHorseAutumn">Ian George</a> for welcoming collaboration and engaging with the negative results. AI assistance was used in the benchmark workflow, harness and analysis; the resulting evidence was reviewed before publication.</p>
+<div class="link-list"><a href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795">Split-K study: scripts, JSON, checksums ↗</a><a href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794">Cutoff study: scripts, JSON, checksums ↗</a></div>
+<p class="source-note">The measured claims apply to the stated experiments. They are not predictions of full-service performance.</p>
+</section>
+</div></div></article>
+</BaseLayout>
+<style>
+.article-link{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.article-body code{overflow-wrap:anywhere}
+.evidence-table{width:100%;border-collapse:collapse;background:var(--white);font-size:.9rem;margin:24px 0}
+.evidence-table caption{caption-side:bottom;text-align:left;font-size:.8rem;color:var(--muted);padding:9px 4px}
+.evidence-table th{background:var(--navy);color:#fff;text-align:left}
+.evidence-table th,.evidence-table td{padding:12px;border:1px solid var(--line)}
+.evidence-table tr:nth-child(even){background:var(--paper-2)}
+@media(max-width:640px){.evidence-table{font-size:.8rem}.evidence-table th,.evidence-table td{padding:8px 5px}}
+</style>
