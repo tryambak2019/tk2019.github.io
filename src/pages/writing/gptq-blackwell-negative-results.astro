@@ -1,71 +1,120 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
-<BaseLayout title="Testing Two GPTQ Kernel Optimizations on Blackwell—and Publishing the Negative Results — Tryambak Kaushik" currentPath="/writing/gptq-blackwell-negative-results/" description="Independent validation of two vLLM GPTQ optimizations on RTX PRO 6000 Blackwell, with raw results and limitations.">
-<article class="article-shell">
-<header class="article-hero">
-<p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>GPU kernel validation</p>
-<p class="eyebrow">vLLM · GPU inference · Independent validation</p>
-<h1>Testing Two GPTQ Kernel Optimizations on Blackwell—<em>and Publishing the Negative Results.</em></h1>
-<p class="dek">Two plausible changes to vLLM's 4-bit GPTQ path lost in independent experiments on an RTX PRO 6000 Blackwell. The results helped rule out changes that looked promising on a different GPU.</p>
-<div class="article-meta"><span>Tryambak Kaushik</span><span>December 2026</span><span>RTX PRO 6000 · sm_120</span><span>Measured kernel paths, not serving throughput</span></div>
+<BaseLayout title="Two GPTQ Optimizations. Two Negative Results. — Tryambak Kaushik" currentPath="/writing/gptq-blackwell-negative-results/" description="Independent vLLM GPTQ benchmark validation on Blackwell: two slower proposals and reproducible negative results.">
+<article class="article-shell gptq-study">
+<header class="article-hero"><p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>GPU kernel testing</p>
+<p class="eyebrow">vLLM · GPTQ · Blackwell · December 2026</p>
+<h1>Two GPTQ optimizations.<br/><em>Two negative results.</em></h1>
+<p class="dek">Two proposed changes to vLLM’s GPTQ kernel were slower on Blackwell GPUs.</p>
 </header>
-<div class="article-layout">
-<aside class="article-rail"><p>On this page</p><a href="#question">The question</a><a href="#splitk">Split-K</a><a href="#cutoff">Reconstruction cutoff</a><a href="#method">Method</a><a href="#limits">Limits</a><a href="#outcome">Outcome</a><a href="#sources">Sources</a></aside>
+<div class="article-layout"><aside aria-label="On this page" class="article-rail"><strong>On this page</strong><a href="#results">Results</a><a href="#splitk">1. Split-K</a><a href="#cutoff">2. Cutoff</a><a href="#method">How we tested</a><a href="#limits">What we cannot claim</a><a href="#outcome">Decision</a><a href="#sources">Sources</a></aside>
 <div class="article-body">
-<section id="question"><p class="section-number">01 · The question</p><h2>Does an optimization still win on another GPU?</h2>
-<p>Optimizing one component of a CUDA kernel does not guarantee a faster kernel. Removing atomic updates may also remove useful parallelism; a dispatch cutoff tuned for one GPU may choose the wrong algorithm on another.</p>
-<p>Ian George (<a class="article-link" href="https://github.com/FireHorseAutumn">FireHorseAutumn</a>) proposed two 4-bit GPTQ changes in vLLM based on work with an RTX 5060 Laptop GPU. I performed independent spot checks on an NVIDIA RTX PRO 6000 Blackwell Server Edition, also CUDA compute capability 12.0 (<code>sm_120</code>), at its default and enforced 600 W power ceiling.</p>
-<blockquote>We tested whether the changes improved measured latency—not whether the hypotheses sounded convincing.</blockquote>
-<div class="insight-row"><div><strong>4.922× slower</strong><span>Split-K cap at M=1</span></div><div><strong>18.33% slower</strong><span>Reconstruct at M=50</span></div><div><strong>2 closed PRs</strong><span>Neither optimization merged</span></div></div>
+<section id="results"><p class="section-number">At a glance</p><h2>What changed—and what lost.</h2>
+<p class="lead">Both optimizations, originally tested on RTX 5060, were slower on RTX PRO 6000.</p>
+<div class="takeaways"><div><strong>4.9× slower</strong><span>Split-K cap of four, M=1</span></div><div><strong>18% slower</strong><span>Reconstruct at M=50</span></div><div><strong>2 closed PRs</strong><span>Neither optimization merged</span></div></div>
+<p>In both charts, <strong>lower is better.</strong></p></section>
+<section id="splitk"><p class="section-number">01 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67795">vLLM PR #67795</a></p><h2>Fewer blocks made the kernel slower.</h2>
+<p><strong>The idea:</strong> Reduce K-split GPU blocks from 32 to four to cut atomic updates. This also reduces the number of blocks the GPU can run in parallel.</p>
+<div class="diagram"><div><h3>Original: 32 K-split blocks</h3><div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>More blocks running in parallel and adding to the output.</p></div><div><h3>Proposed: 4 K-split blocks</h3><div class="tiles capped"><i></i><i></i><i></i><i></i></div><p>Each block loops across eight K tiles before output.</p></div></div>
+<div class="chart-card"><div class="chart-top"><div><h3>Split-K: capped versus original</h3><p>M=1 · K=N=4096 · GPTQ 4-bit · group size 128</p></div><span class="chart-label">Latency (µs) · lower is better</span></div><div aria-label="At M equals 1, original kernel latency 17 microseconds, cap of four 82 microseconds; 4.9 times slower." class="latency-bars" role="img">
+<div class="bar-row"><span class="bar-name">Original</span><div class="bar-track"><span class="bar-fill base" style="--w:20.3%"></span></div><strong class="bar-number">17 µs</strong></div>
+<div class="bar-row"><span class="bar-name">Split-K cap = 4</span><div class="bar-track"><span class="bar-fill regressed" style="--w:100%"></span></div><strong class="bar-number">82 µs</strong></div>
+</div></div>
+<p><strong>Correctness:</strong> All versions passed the numerical check (relative L2 below 0.01).</p>
+<div class="next-steps"><strong>Proposed next steps</strong><ul><li>Use Nsight Compute to measure occupancy, register usage and atomic stalls.</li><li>Test more GPU models and matrix shapes before proposing a dispatch rule.</li><li>Only revisit the cap if repeatable improvements outweigh regressions.</li></ul><p class="evidence-qualification">The code runs fewer K-split blocks, and the measured latency rose from 17 to 82 µs. We still need GPU hardware counters to confirm why it got slower.</p></div>
+<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795/results/m1-sm120-20261123">Raw split-K results and checksums ↗</a></p></section>
+<section id="cutoff"><p class="section-number">02 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67794">vLLM PR #67794</a></p><h2>GPTQ reconstruction increased latency.</h2>
+<p><strong>The idea:</strong> The current GPTQ rule switches to reconstruction above M=50. The proposal lowered that threshold to M=32 for all <code>sm_120</code> GPUs, expecting lower latency.</p>
+<div class="chart-card"><div class="chart-top"><div><h3>Fused versus reconstruction at M=32 and M=50</h3><p>M is the number of input rows (tokens) in the matrix multiplication. K=N=4096, GPTQ 4-bit, group size 128.</p></div><span class="chart-label">Latency (µs) · lower is better</span></div>
+<div aria-label="At 32 rows, fused 40 microseconds and reconstruction 58 microseconds. At 50 rows, fused 53 microseconds and reconstruction 62 microseconds. Only the 50-row selection would change under the proposed cutoff." class="latency-bars grouped" role="img">
+<div class="chart-group"><div class="chart-group-title">M = 32 <span>Path comparison</span></div>
+<div class="bar-row"><span class="bar-name">Fused</span><div class="bar-track"><span class="bar-fill base" style="--w:64.5%"></span></div><strong class="bar-number">40 µs</strong></div>
+<div class="bar-row"><span class="bar-name">Reconstruct</span><div class="bar-track"><span class="bar-fill regressed" style="--w:93.5%"></span></div><strong class="bar-number">58 µs</strong></div></div>
+<div class="chart-group decision"><div class="chart-group-title">M = 50 <span>Cutoff changes the selected path</span></div>
+<div class="bar-row"><span class="bar-name">Fused</span><div class="bar-track"><span class="bar-fill base" style="--w:85.5%"></span></div><strong class="bar-number">53 µs</strong></div>
+<div class="bar-row"><span class="bar-name">Reconstruct</span><div class="bar-track"><span class="bar-fill regressed" style="--w:100%"></span></div><strong class="bar-number">62 µs</strong></div>
+<p class="decision-label">18% slower under the proposed rule</p></div></div></div>
+<p><strong>Correctness:</strong> All versions passed the numerical check (relative L2 below 0.01).</p>
+<p>Reconstruction had higher latency at both M=32 and M=50, ruling out the proposed cutoff as a default for all sm_120 GPUs. However, we’d need results from other GPUs before deciding whether a common cutoff makes sense.</p>
+<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794/results/cutoff-sm120-20261203">Raw cutoff results and checksums ↗</a></p></section>
+<section id="method"><p class="section-number">03 · The experiment</p>
+<div class="method-grid"><div><b>01 · Same architecture</b><h3>Full-power server GPU</h3><p>RTX PRO 6000 Blackwell, <code>sm_120</code>, default/enforced 600 W limit.</p></div><div><b>02 · A–B–A sequence</b><h3>Check drift</h3><p>Run the original, proposed change, then original again. Matching original runs before and after the change help detect measurement drift.</p></div><div><b>03 · Consistent timing</b><h3>Repeat the measurement</h3><p>FlashInfer CUPTI with CUDA graphs and cold-L2 flushing. 60-second warm-up per run, followed by seven trials of 100 repetitions.</p></div><div><b>04 · Correctness first</b><h3>Compare against reference</h3><p>Require relative L2 error below 0.01 against a dequantized FP32 reference.</p></div></div>
+<div aria-label="Test environment" class="setup-table" role="group"><div><strong>GPU</strong><span>RTX PRO 6000 Blackwell (sm_120)</span></div><div><strong>PyTorch</strong><span>2.14.0+cu132</span></div><div><strong>CUDA / CUPTI</strong><span>13.2 / 13.5.0</span></div><div><strong>Drivers</strong><span>Split-K: 610.57.04<br/>Cutoff: 620.70.06</span></div><div><strong>Power ceiling</strong><span>600 W</span></div></div>
 </section>
-<section id="splitk"><p class="section-number">02 · <a href="https://github.com/vllm-project/vllm/pull/67795">PR #67795</a></p><h2>Less atomic contention, less parallelism.</h2>
-<p>At K=4096 with 128-row K tiles, the original fused GPTQ path exposes 32 K-split blocks. The proposal capped that dimension at four blocks, letting each block process several tiles before performing output atomics. Fewer atomic contributors might reduce contention, but they also mean fewer blocks available to schedule.</p>
-<div class="formula-card"><span>Kernel shape</span><code>4-bit GPTQ · M=1 · K=N=4096 · group size=128</code></div>
-<table class="evidence-table"><caption>Median GPU latency; seven trials of 100 repetitions per arm.</caption><thead><tr><th>Arm</th><th>Latency</th><th>Relative L2</th></tr></thead><tbody><tr><td>Original A</td><td>16.640 µs</td><td>0.0009221</td></tr><tr><td>Cap four</td><td>81.824 µs</td><td>0.0004965</td></tr><tr><td>Original B</td><td>16.608 µs</td><td>0.0009705</td></tr></tbody></table>
-<p>The baseline bookends average <strong>16.624 µs</strong>. The proposed cap took <strong>4.922 times longer</strong> (+392.2%). Baseline drift was just 0.192%. All three variants passed the relative-L2 correctness threshold of 0.01 against an FP32-dequantized reference.</p>
-<p>The performance loss is consistent with reduced K-split parallelism outweighing lower atomic fan-in for this shape. That is a hypothesis about mechanism, not a verified hardware-counter diagnosis: no Nsight Compute stall/occupancy profile was collected.</p>
-<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795/results/m1-sm120-20261123">Raw results and checksums ↗</a></p>
+<section id="limits"><p class="section-number">04 · What the benchmarks can’t tell us</p><ul class="limit-list">
+<li><strong>Serving impact.</strong> Kernel latency alone does not establish serving throughput or time-to-first-token.</li>
+<li><strong>GPU portability.</strong> These results cover one RTX PRO 6000 and selected shapes. They do not establish performance on other GPUs or the best cutoff for every device.</li>
+<li><strong>Root cause.</strong> The tests measured slower execution but did not collect hardware counters to confirm why.</li></ul></section>
+<section id="outcome"><p class="section-number">05 · What happened</p><h2>PRs closed.</h2>
+<p>The measured results did not support either proposed change. Both PRs closed without merging.</p>
 </section>
-<section id="cutoff"><p class="section-number">03 · <a href="https://github.com/vllm-project/vllm/pull/67794">PR #67794</a></p><h2>A single compute capability was not a sufficient dispatch rule.</h2>
-<p>The second proposal lowered the 4-bit GPTQ fused-to-reconstruct cutoff from <code>M &gt; 50</code> to <code>M &gt; 32</code> for <code>sm_120</code>. The fused path dequantizes inside its custom GEMM; the reconstruct path expands the weights and then calls cuBLAS.</p>
-<p>I built forced-fused and forced-reconstruct Release variants from one pinned PR source to compare both paths directly at M=32, 50 and 64, with K=N=4096 and group size 128.</p>
-<table class="evidence-table"><caption>Median GPU path time, µs. Fused is the mean of the two bookend medians.</caption><thead><tr><th>M</th><th>Fused</th><th>Reconstruct</th><th>Penalty</th></tr></thead><tbody><tr><td>32</td><td>40.096</td><td>57.634</td><td>+43.74%</td></tr><tr><td>50</td><td>52.585</td><td>62.225</td><td>+18.33%</td></tr><tr><td>64</td><td>53.924</td><td>62.978</td><td>+16.79%</td></tr></tbody></table>
-<p><strong>M=50 is the consequential row:</strong> the original threshold uses fused there, while the proposed threshold would choose reconstruction, measured <strong>18.33% slower</strong> on this GPU. At M=32 both policies use fused; at M=64 both use reconstruction. Those two rows show comparative path costs, not new regressions introduced by the cutoff.</p>
-<p>All nine checks passed numerical correctness; maximum relative L2 was 0.0009798114. The fused baseline's bookend drift was 0.161%, 0.276% and 0.019% for the three shapes. These data disprove the safety of a universal cutoff of 32 for the tested configuration, but do not establish the best policy for every Blackwell GPU.</p>
-<p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794/results/cutoff-sm120-20261203">Raw results and checksums ↗</a></p>
-</section>
-<section id="method"><p class="section-number">04 · Method</p><h2>Make it possible to report a loss.</h2>
-<div class="mechanism-grid"><div><b>1</b><h3>Pin source and builds</h3><p>Compile targeted Release variants for sm_120, saving commit identities and extension hashes.</p></div><div><b>2</b><h3>Bookend comparisons</h3><p>Run baseline–candidate–baseline to detect temporal drift.</p></div><div><b>3</b><h3>Stabilize and time</h3><p>Use a 60-second ramp per arm, then seven trials of 100 repetitions using FlashInfer CUPTI, CUDA graphs and cold L2.</p></div><div><b>4</b><h3>Reject incorrect output</h3><p>Check relative L2 below 0.01 against an FP32-dequantized reference.</p></div></div>
-<p>Both experiments reported PyTorch 2.14.0+cu132, CUDA 13.2 and CUPTI Python 13.5.0. The split-K run recorded NVIDIA driver 610.57.04; the cutoff run recorded 620.70.06. Do not treat their absolute latencies as a single matched experiment.</p>
-<p>Earlier runs that did not meet the required CUPTI/cold-L2 protocol were excluded. The referenced evidence directories contain reproducible scripts, raw trial JSON and checksums. A 600 W <em>limit</em> does not imply the GPU consumed 600 W during the benchmarks.</p>
-</section>
-<section id="limits"><p class="section-number">05 · Limits</p><h2>What these results do not prove.</h2>
-<p><strong>No serving benchmark.</strong> These timings measure isolated GPTQ kernel paths, not deployed throughput, TTFT, inter-token latency or the default vLLM kernel selected for a model.</p>
-<p><strong>No universal Blackwell conclusion.</strong> The experiments cover selected synthetic shapes on one RTX PRO 6000. Sharing <code>sm_120</code> does not imply identical GPU bandwidth, cache or performance.</p>
-<p><strong>No identified stall cause.</strong> Without Nsight Compute occupancy, register and atomic-stall counters, the explanation of split-K slowdown remains plausible rather than proven.</p>
-<p><strong>No optimal cutoff calculation.</strong> Three M values and one K/N/group-size combination cannot calibrate a hardware-wide dispatch threshold.</p>
-</section>
-<section id="outcome"><p class="section-number">06 · Outcome</p><h2>A useful result can be a change we do not ship.</h2>
-<p>Ian invited an unrestricted-GPU test of the split-K proposal; I published the negative M=1 result in <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67795#issuecomment-7090428679">#67795</a>. I then ran the requested desktop-Blackwell spot check for <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67794">#67794</a>. Ian agreed the compute-capability-only cutoff was not defensible.</p>
-<p>Both PRs subsequently closed without merging. On December 12, Ian explained that the available measurements did not support a replacement cutoff. He mentioned <a class="article-link" href="https://github.com/vllm-project/vllm/pull/73517">#73517</a>, a proposal to remove the old path, as relevant future context—not proof that removal had merged.</p>
-<blockquote>Performance engineering includes knowing when not to ship an optimization.</blockquote>
-<p>My contribution was independent build and benchmark validation, numerical checks and published evidence. Ian authored the proposals. These experiments did not produce a faster kernel or a merged optimization.</p>
-</section>
-<section id="sources" class="credit-box"><p class="section-number">Credit &amp; provenance</p><h2>Source artifacts, not just claims.</h2>
-<p>Thanks to <a class="article-link" href="https://github.com/FireHorseAutumn">Ian George</a> for welcoming collaboration and engaging with the negative results. AI assistance was used in the benchmark workflow, harness and analysis; the resulting evidence was reviewed before publication.</p>
-<div class="link-list"><a href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795">Split-K study: scripts, JSON, checksums ↗</a><a href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794">Cutoff study: scripts, JSON, checksums ↗</a></div>
-<p class="source-note">The measured claims apply to the stated experiments. They are not predictions of full-service performance.</p>
-</section>
-</div></div></article>
+<section id="sources"><p class="section-number">Credit &amp; reproducibility</p><h2>Follow the evidence.</h2>
+<p>Thanks to <a class="article-link" href="https://github.com/FireHorseAutumn">Ian George (FireHorseAutumn)</a> for proposing both changes, inviting collaboration and reviewing the results.</p>
+<div class="source-list"><a href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795">Split-K source and results<span>Script · JSON · SHA256 ↗</span></a><a href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794">Cutoff source and results<span>Script · JSON · SHA256 ↗</span></a><a href="https://github.com/vllm-project/vllm/pull/67795">Original split-K PR<span>Discussion and outcome ↗</span></a><a href="https://github.com/vllm-project/vllm/pull/67794">Original cutoff PR<span>Discussion and outcome ↗</span></a></div>
+</section></div></div></article>
 </BaseLayout>
-<style>
-.article-link{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
-.article-body code{overflow-wrap:anywhere}
-.evidence-table{width:100%;border-collapse:collapse;background:var(--white);font-size:.9rem;margin:24px 0}
-.evidence-table caption{caption-side:bottom;text-align:left;font-size:.8rem;color:var(--muted);padding:9px 4px}
-.evidence-table th{background:var(--navy);color:#fff;text-align:left}
-.evidence-table th,.evidence-table td{padding:12px;border:1px solid var(--line)}
-.evidence-table tr:nth-child(even){background:var(--paper-2)}
-@media(max-width:640px){.evidence-table{font-size:.8rem}.evidence-table th,.evidence-table td{padding:8px 5px}}
+<style is:global>
+
+:root{--paper:#f6f3ed;--paper-2:#ebe7df;--ink:#17243a;--muted:#5e6878;--line:#d7d1c7;--blue:#155eef;--teal:#087b70;--red:#b42318;--navy:#102a43;--white:#fff;--max:1180px;--reading:760px;--radius:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;line-height:1.64}a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}p,h1,h2,h3{margin-top:0}h1,h2{font-family:'Newsreader',Georgia,serif;font-weight:600;line-height:1.12}h1{font-size:clamp(2.15rem,3.85vw,3.6rem);letter-spacing:-.026em}h2{font-size:clamp(1.8rem,3.2vw,2.55rem);letter-spacing:-.02em;margin-bottom:15px}h3{font-size:1rem}.site-header{width:min(100%,1236px);height:72px;margin:auto;padding:0 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(246,243,237,.96);backdrop-filter:blur(12px);z-index:2}.wordmark{font:600 1.65rem 'Newsreader',Georgia,serif}.wordmark span{color:var(--blue)}nav{display:flex;gap:24px;align-items:center;font-weight:600;font-size:.9rem;color:var(--muted)}.nav-cta{border:1px solid var(--ink);border-radius:50px;padding:8px 14px;color:var(--ink)}main{max-width:1180px;margin:auto;padding:0 28px 80px}.article-hero{padding:62px 0 39px;border-bottom:1px solid var(--line);max-width:980px}.breadcrumbs{font-size:.84rem;color:var(--muted);display:flex;gap:10px}.eyebrow,.section-number{font-size:.74rem;letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:var(--teal)}.eyebrow{margin-top:30px;margin-bottom:13px}.article-hero h1{max-width:930px;margin-bottom:17px}.article-hero h1 em{font-style:normal;color:var(--blue)}.dek{font:500 clamp(1.11rem,2vw,1.35rem)/1.47 'Newsreader',Georgia,serif;max-width:810px;color:#3c485a}.article-meta{display:flex;flex-wrap:wrap;gap:8px}.article-meta span{border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:.79rem;color:var(--muted)}.article-layout{display:grid;grid-template-columns:170px minmax(0,760px);gap:7vw;padding-top:43px}.article-rail{position:sticky;top:102px;height:max-content;display:flex;flex-direction:column;gap:8px;font-size:.84rem;color:var(--muted)}.article-rail strong{color:var(--ink);margin-bottom:5px}.article-body section{padding-bottom:62px;scroll-margin-top:110px}.article-body p{color:#455164;max-width:75ch}.article-body strong{color:var(--ink)}.lead{font-size:1.07rem}.takeaways{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:26px 0 20px}.takeaways>div{background:white;border:1px solid var(--line);padding:16px;border-radius:13px}.takeaways strong,.takeaways span{display:block}.takeaways strong{font:600 1.55rem 'Newsreader',Georgia,serif;color:var(--red)}.takeaways span{color:var(--muted);font-size:.78rem;margin-top:4px}.article-link{color:var(--blue);text-decoration:underline;text-underline-offset:3px}.chart-card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:24px;margin:24px 0}.chart-top{display:flex;align-items:start;justify-content:space-between;gap:18px;margin-bottom:18px}.chart-top h3{font:600 1.3rem 'Newsreader',Georgia,serif;margin:0 0 5px}.chart-top p{font-size:.84rem;color:var(--muted);margin:0}.chart-label{display:inline-block;background:var(--paper-2);color:var(--ink);font-size:.73rem;letter-spacing:.06em;padding:5px 9px;border-radius:99px;font-weight:700;white-space:nowrap}.plot{width:100%;height:auto;display:block}.plot text{font-family:'DM Sans',system-ui,sans-serif}.chart-note{font-size:.78rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin:14px 0 0}.color-key{display:flex;align-items:center;flex-wrap:wrap;gap:18px;font-size:.77rem;color:var(--muted);margin-top:10px}.dot{display:inline-block;height:9px;width:9px;border-radius:3px;margin-right:5px;background:var(--blue)}.dot.gray{background:#a4aebb}.dot.red{background:var(--red)}.diagram{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.diagram>div{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px}.diagram h3{margin:0 0 9px}.tiles{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:12px 0}.tiles i{display:block;background:#bcd0ff;height:14px;border-radius:2px}.tiles.capped{grid-template-columns:repeat(4,1fr)}.tiles.capped i{height:30px;background:#d2b8ff}.diagram p{font-size:.78rem;color:var(--muted);margin:0}.kicker{font-size:.75rem;text-transform:uppercase;letter-spacing:.11em;color:var(--teal);font-weight:700}.callout{background:#eae6df;padding:16px 18px;border-left:3px solid var(--teal);border-radius:0 10px 10px 0;color:var(--ink);margin:21px 0;font-size:.94rem}.mini-rule{display:inline-block;padding:3px 8px;border-radius:5px;background:#e9eeff;font-family:monospace;color:#173b7a;font-size:.85em}.method-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:23px 0}.method-grid>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}.method-grid b{display:block;color:var(--blue);font-size:.82rem;margin-bottom:8px}.method-grid h3{margin:0 0 6px}.method-grid p{margin:0;font-size:.84rem}.limit-list{padding-left:20px;color:#455164}.limit-list li{margin:0 0 14px}.source-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.source-list a{padding:15px;background:white;border:1px solid var(--line);border-radius:11px;color:var(--blue);font-size:.85rem;font-weight:600}.source-list span{display:block;color:var(--muted);font-size:.74rem;font-weight:400;margin-top:4px}.small{font-size:.83rem;color:var(--muted)}footer{max-width:1180px;border-top:1px solid var(--line);padding:26px 28px 40px;margin:auto;display:flex;justify-content:space-between;font-size:.87rem;color:var(--muted)}footer div{display:flex;gap:18px}@media(max-width:850px){.article-layout{grid-template-columns:1fr}.article-rail{display:none}.article-hero{padding-top:40px}}@media(max-width:620px){main{padding:0 17px 50px}.site-header{height:60px;padding:0 17px;position:relative}.site-header nav a:not(.nav-cta){display:none}.article-hero h1{font-size:2.25rem}.takeaways{grid-template-columns:1fr}.takeaways>div{padding:12px}.diagram,.method-grid,.source-list{grid-template-columns:1fr}.chart-card{padding:14px}.chart-top{flex-direction:column;gap:8px}.chart-top h3{font-size:1.15rem}footer{flex-direction:column;gap:10px}}
+.next-steps{border-top:1px solid var(--line);margin:20px 0 22px;padding-top:14px}.next-steps strong{display:block;margin-bottom:8px}.next-steps ul{color:#455164;padding-left:22px;margin:0 0 8px}.next-steps li{margin-bottom:5px}.next-steps p{font-size:1rem;color:var(--ink);line-height:1.55;margin:14px 0 0;font-weight:500}.setup-table{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.setup-table>div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px}.setup-table strong,.setup-table span{display:block}.setup-table strong{font-size:.8rem;color:var(--teal);margin-bottom:5px}.setup-table span{font-size:.91rem;color:var(--ink)}.setup-note{font-size:1rem;color:var(--ink)}@media(max-width:620px){.setup-table{grid-template-columns:1fr}}.support-compare{margin-top:17px;padding-top:15px;border-top:1px solid var(--line);font-size:.87rem}.support-compare>strong{display:block;margin-bottom:9px}.support-compare>div{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;padding:7px 0;border-bottom:1px solid #eee;color:var(--ink)}.support-compare p{font-size:.79rem;color:var(--muted);margin:10px 0 0}.evidence-qualification{font-size:1rem;line-height:1.65;color:var(--ink)!important;margin-top:12px}.chart-top p{max-width:66ch}.next-steps p.evidence-qualification{font-size:1rem}@media(max-width:620px){.support-compare>div{grid-template-columns:60px 1fr 1fr;font-size:.74rem}.chart-card .plot{min-width:0}}
+
+
+/* Editorial responsive layout: local preview and Astro publish source */
+html{scroll-padding-top:90px}body{font-size:16px}main{min-width:0}
+.gptq-study{min-width:0}.gptq-study .article-hero{padding-top:clamp(32px,5vw,64px);padding-bottom:35px}
+.gptq-study .article-hero h1{font-size:clamp(2.15rem,4.1vw,3.45rem);line-height:1.14;max-width:16.5ch;margin:14px 0 15px}
+.gptq-study .dek{max-width:66ch;font-family:'Newsreader',Georgia,serif;line-height:1.48;font-size:clamp(1.15rem,1.9vw,1.38rem)}
+.gptq-study .article-layout{display:grid;grid-template-columns:minmax(145px,175px) minmax(0,770px);gap:clamp(28px,5vw,75px);padding-top:40px}
+.gptq-study .article-body{min-width:0}.gptq-study .article-body section{padding-bottom:clamp(38px,5vw,65px)}
+.gptq-study .article-body h2{font-size:clamp(1.7rem,3vw,2.45rem);line-height:1.18;max-width:22ch;margin:10px 0 18px}
+.gptq-study .article-body p{line-height:1.65;margin-bottom:18px}
+.gptq-study .takeaways{margin:20px 0 22px;gap:12px}
+.gptq-study .takeaways>div{min-width:0;min-height:105px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:16px 17px}
+.gptq-study .takeaways strong{font-size:clamp(1.37rem,2vw,1.7rem);line-height:1.2}
+.gptq-study .takeaways span{font-size:.82rem;line-height:1.35}
+.gptq-study .diagram{margin:22px 0;gap:12px}.gptq-study .diagram>div{min-width:0}
+.gptq-study .chart-card{margin:22px 0 24px;padding:clamp(16px,2.2vw,25px);min-width:0}
+.gptq-study .chart-top{align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.gptq-study .chart-top h3{font-size:1.38rem;line-height:1.3}
+.gptq-study .chart-label{white-space:normal;max-width:100%;text-align:center}
+.gptq-study .latency-bars{display:grid;gap:18px;padding:12px 0 3px}
+.gptq-study .bar-row{display:grid;grid-template-columns:minmax(100px,132px) minmax(0,1fr) 66px;align-items:center;gap:12px;min-width:0}
+.gptq-study .bar-name{font-size:.9rem;font-weight:600;line-height:1.35;min-width:0}
+.gptq-study .bar-track{height:30px;border-radius:5px;background:#f0f2f5;min-width:0;overflow:hidden}
+.gptq-study .bar-fill{display:block;width:var(--w);height:100%;border-radius:5px;min-width:2px}
+.gptq-study .bar-fill.base{background:var(--blue)}.gptq-study .bar-fill.regressed{background:var(--red)}
+.gptq-study .bar-number{font-size:.98rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gptq-study .chart-group{padding:5px 0 20px;border-bottom:1px solid var(--line);display:grid;gap:13px;min-width:0}
+.gptq-study .chart-group:last-child{border-bottom:none;padding-bottom:0}.gptq-study .chart-group-title{font-size:.95rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gptq-study .chart-group-title span{font-size:.75rem;font-weight:600;color:var(--muted);line-height:1.4;text-align:right}
+.gptq-study .chart-group.decision{border-left:3px solid var(--red);padding-left:15px}
+.gptq-study .decision-label{font-size:.92rem;font-weight:700;color:var(--red)!important;margin:1px 0 0!important}
+.gptq-study .method-grid>div,.gptq-study .setup-table>div{min-width:0;padding:17px}
+.gptq-study .source-list a{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.gptq-study .article-rail{top:105px}.gptq-study .article-rail a{line-height:1.4;padding:5px 0}
+.gptq-study .article-body li{line-height:1.6}
+@media(max-width:900px){.gptq-study .article-layout{grid-template-columns:1fr;gap:0}.gptq-study .article-rail{display:none}}
+@media(max-width:640px){
+ .gptq-study .article-hero{padding-top:28px;padding-bottom:26px}
+ .gptq-study .article-hero h1{font-size:clamp(2.05rem,8.4vw,2.6rem);max-width:18ch}
+ .gptq-study .article-layout{padding-top:28px}
+ .gptq-study .article-body section{padding-bottom:43px}
+ .gptq-study .article-body h2{font-size:clamp(1.72rem,7vw,2rem)}
+ .gptq-study .takeaways{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .gptq-study .takeaways>div{min-height:96px;padding:13px}.gptq-study .takeaways>div:last-child{grid-column:1/-1;min-height:72px}
+ .gptq-study .diagram{grid-template-columns:1fr}
+ .gptq-study .chart-card{padding:15px;margin:17px 0 20px}
+ .gptq-study .bar-row{grid-template-columns:minmax(72px,96px) minmax(0,1fr) 52px;gap:8px}
+ .gptq-study .bar-name{font-size:.79rem}.gptq-study .bar-number{font-size:.82rem}
+ .gptq-study .bar-track{height:25px}.gptq-study .chart-group-title{font-size:.9rem}
+ .gptq-study .chart-group-title span{font-size:.7rem}
+ .gptq-study .chart-group.decision{padding-left:9px}
+ .gptq-study .method-grid,.gptq-study .setup-table{grid-template-columns:1fr}
+ .gptq-study .source-list{grid-template-columns:1fr}
+}
+@media(max-width:360px){.gptq-study .bar-row{grid-template-columns:73px minmax(0,1fr) 48px;gap:6px}.gptq-study .bar-name{font-size:.73rem}.gptq-study .bar-number{font-size:.76rem}.gptq-study .takeaways strong{font-size:1.3rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
 </style>
