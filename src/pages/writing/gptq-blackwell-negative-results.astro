@@ -6,16 +6,16 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <header class="article-hero"><p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>GPU kernel testing</p>
 <p class="eyebrow">vLLM · GPTQ · Blackwell · December 2026</p>
 <h1>Two GPTQ optimizations.<br/><em>Two negative results.</em></h1>
-<p class="dek">Two proposed changes to vLLM’s GPTQ kernel were slower on Blackwell GPUs.</p>
+
 </header>
 <div class="article-layout"><aside aria-label="On this page" class="article-rail"><strong>On this page</strong><a href="#results">Results</a><a href="#splitk">1. Split-K</a><a href="#cutoff">2. Cutoff</a><a href="#method">How we tested</a><a href="#limits">What we cannot claim</a><a href="#outcome">Decision</a><a href="#sources">Sources</a></aside>
 <div class="article-body">
 <section id="results"><p class="section-number">At a glance</p><h2>What changed—and what lost.</h2>
-<p class="lead">Both optimizations, originally tested on RTX 5060, were slower on RTX PRO 6000.</p>
+<p class="results-intro">Testing two proposed GPTQ optimizations on RTX PRO 6000 Blackwell showed that both increased latency.</p>
 <div class="takeaways"><div><strong>4.9× slower</strong><span>Split-K cap of four, M=1</span></div><div><strong>18% slower</strong><span>Reconstruct at M=50</span></div><div><strong>2 closed PRs</strong><span>Neither optimization merged</span></div></div>
-<p>In both charts, <strong>lower is better.</strong></p></section>
+</section>
 <section id="splitk"><p class="section-number">01 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67795">vLLM PR #67795</a></p><h2>Fewer blocks made the kernel slower.</h2>
-<p><strong>The idea:</strong> Reduce K-split GPU blocks from 32 to four to cut atomic updates. This also reduces the number of blocks the GPU can run in parallel.</p>
+<p><strong>The idea:</strong> Reduce K-split GPU blocks from 32 to four to cut atomic updates. This leaves fewer GPU blocks running in parallel.</p>
 <div class="diagram"><div><h3>Original: 32 K-split blocks</h3><div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>More blocks running in parallel and adding to the output.</p></div><div><h3>Proposed: 4 K-split blocks</h3><div class="tiles capped"><i></i><i></i><i></i><i></i></div><p>Each block loops across eight K tiles before output.</p></div></div>
 <div class="chart-card"><div class="chart-top"><div><h3>Split-K: capped versus original</h3><p>M=1 · K=N=4096 · GPTQ 4-bit · group size 128</p></div><span class="chart-label">Latency (µs) · lower is better</span></div><div aria-label="At M equals 1, original kernel latency 17 microseconds, cap of four 82 microseconds; 4.9 times slower." class="latency-bars" role="img">
 <div class="bar-row"><span class="bar-name">Original</span><div class="bar-track"><span class="bar-fill base" style="--w:20.3%"></span></div><strong class="bar-number">17 µs</strong></div>
@@ -25,18 +25,18 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <div class="next-steps"><strong>Proposed next steps</strong><ul><li>Use Nsight Compute to measure occupancy, register usage and atomic stalls.</li><li>Test more GPU models and matrix shapes before proposing a dispatch rule.</li><li>Only revisit the cap if repeatable improvements outweigh regressions.</li></ul><p class="evidence-qualification">The code runs fewer K-split blocks, and the measured latency rose from 17 to 82 µs. We still need GPU hardware counters to confirm why it got slower.</p></div>
 <p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795/results/m1-sm120-20261123">Raw split-K results and checksums ↗</a></p></section>
 <section id="cutoff"><p class="section-number">02 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67794">vLLM PR #67794</a></p><h2>GPTQ reconstruction increased latency.</h2>
-<p><strong>The idea:</strong> The current GPTQ rule switches to reconstruction above M=50. The proposal lowered that threshold to M=32 for all <code>sm_120</code> GPUs, expecting lower latency.</p>
+<p><strong>The idea:</strong> The current GPTQ rule switches to reconstruction above M=50. The proposal lowered the cutoff to M=32, meaning M=50 uses reconstruction on all <code>sm_120</code> GPUs, with the expectation of lower latency.</p>
 <div class="chart-card"><div class="chart-top"><div><h3>Fused versus reconstruction at M=32 and M=50</h3><p>M is the number of input rows (tokens) in the matrix multiplication. K=N=4096, GPTQ 4-bit, group size 128.</p></div><span class="chart-label">Latency (µs) · lower is better</span></div>
 <div aria-label="At 32 rows, fused 40 microseconds and reconstruction 58 microseconds. At 50 rows, fused 53 microseconds and reconstruction 62 microseconds. Only the 50-row selection would change under the proposed cutoff." class="latency-bars grouped" role="img">
-<div class="chart-group"><div class="chart-group-title">M = 32 <span>Path comparison</span></div>
-<div class="bar-row"><span class="bar-name">Fused</span><div class="bar-track"><span class="bar-fill base" style="--w:64.5%"></span></div><strong class="bar-number">40 µs</strong></div>
-<div class="bar-row"><span class="bar-name">Reconstruct</span><div class="bar-track"><span class="bar-fill regressed" style="--w:93.5%"></span></div><strong class="bar-number">58 µs</strong></div></div>
-<div class="chart-group decision"><div class="chart-group-title">M = 50 <span>Cutoff changes the selected path</span></div>
-<div class="bar-row"><span class="bar-name">Fused</span><div class="bar-track"><span class="bar-fill base" style="--w:85.5%"></span></div><strong class="bar-number">53 µs</strong></div>
-<div class="bar-row"><span class="bar-name">Reconstruct</span><div class="bar-track"><span class="bar-fill regressed" style="--w:100%"></span></div><strong class="bar-number">62 µs</strong></div>
-<p class="decision-label">18% slower under the proposed rule</p></div></div></div>
+<div class="chart-group"><div class="chart-group-title">M = 32</div>
+<div class="bar-row"><span class="bar-name">Fused GPTQ</span><div class="bar-track"><span class="bar-fill base" style="--w:64.5%"></span></div><strong class="bar-number">40 µs</strong></div>
+<div class="bar-row"><span class="bar-name">Reconstruction + cuBLAS</span><div class="bar-track"><span class="bar-fill regressed" style="--w:93.5%"></span></div><strong class="bar-number">58 µs</strong></div></div>
+<div class="chart-group"><div class="chart-group-title">M = 50</div>
+<div class="bar-row"><span class="bar-name">Fused GPTQ</span><div class="bar-track"><span class="bar-fill base" style="--w:85.5%"></span></div><strong class="bar-number">53 µs</strong></div>
+<div class="bar-row"><span class="bar-name">Reconstruction + cuBLAS</span><div class="bar-track"><span class="bar-fill regressed" style="--w:100%"></span></div><strong class="bar-number">62 µs</strong></div>
+</div></div></div>
 <p><strong>Correctness:</strong> All versions passed the numerical check (relative L2 below 0.01).</p>
-<p>Reconstruction had higher latency at both M=32 and M=50, ruling out the proposed cutoff as a default for all sm_120 GPUs. However, we’d need results from other GPUs before deciding whether a common cutoff makes sense.</p>
+<p>At M=50, the proposed cutoff selects reconstruction instead of fused GPTQ. However, instead of reducing latency as expected, reconstruction increased it by 18.3%. This rules out the proposed cutoff as a default across all <code>sm_120</code> GPUs. Results from other GPUs are needed before recommending a common cutoff.</p>
 <p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/5650c00227a7cc19c2da51354bad1fd5cd615744/.github/pr-67794/results/cutoff-sm120-20261203">Raw cutoff results and checksums ↗</a></p></section>
 <section id="method"><p class="section-number">03 · The experiment</p>
 <div class="method-grid"><div><b>01 · Same architecture</b><h3>Full-power server GPU</h3><p>RTX PRO 6000 Blackwell, <code>sm_120</code>, default/enforced 600 W limit.</p></div><div><b>02 · A–B–A sequence</b><h3>Check drift</h3><p>Run the original, proposed change, then original again. Matching original runs before and after the change help detect measurement drift.</p></div><div><b>03 · Consistent timing</b><h3>Repeat the measurement</h3><p>FlashInfer CUPTI with CUDA graphs and cold-L2 flushing. 60-second warm-up per run, followed by seven trials of 100 repetitions.</p></div><div><b>04 · Correctness first</b><h3>Compare against reference</h3><p>Require relative L2 error below 0.01 against a dequantized FP32 reference.</p></div></div>
@@ -89,7 +89,7 @@ html{scroll-padding-top:90px}body{font-size:16px}main{min-width:0}
 .gptq-study .chart-group{padding:5px 0 20px;border-bottom:1px solid var(--line);display:grid;gap:13px;min-width:0}
 .gptq-study .chart-group:last-child{border-bottom:none;padding-bottom:0}.gptq-study .chart-group-title{font-size:.95rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .gptq-study .chart-group-title span{font-size:.75rem;font-weight:600;color:var(--muted);line-height:1.4;text-align:right}
-.gptq-study .chart-group.decision{border-left:3px solid var(--red);padding-left:15px}
+
 .gptq-study .decision-label{font-size:.92rem;font-weight:700;color:var(--red)!important;margin:1px 0 0!important}
 .gptq-study .method-grid>div,.gptq-study .setup-table>div{min-width:0;padding:17px}
 .gptq-study .source-list a{min-width:0;overflow-wrap:anywhere;line-height:1.5}
@@ -110,7 +110,7 @@ html{scroll-padding-top:90px}body{font-size:16px}main{min-width:0}
  .gptq-study .bar-name{font-size:.79rem}.gptq-study .bar-number{font-size:.82rem}
  .gptq-study .bar-track{height:25px}.gptq-study .chart-group-title{font-size:.9rem}
  .gptq-study .chart-group-title span{font-size:.7rem}
- .gptq-study .chart-group.decision{padding-left:9px}
+ 
  .gptq-study .method-grid,.gptq-study .setup-table{grid-template-columns:1fr}
  .gptq-study .source-list{grid-template-columns:1fr}
 }
