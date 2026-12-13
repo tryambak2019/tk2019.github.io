@@ -12,7 +12,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <div class="article-body">
 <section id="results"><p class="section-number">At a glance</p><h2>What changed—and what lost.</h2>
 <p class="results-intro">Testing two proposed GPTQ optimizations on RTX PRO 6000 Blackwell showed that both increased latency.</p>
-<div class="takeaways"><div><strong>4.9× slower</strong><span>Split-K cap of four, M=1</span></div><div><strong>18% slower</strong><span>Reconstruct at M=50</span></div><div><strong>2 closed PRs</strong><span>Neither optimization merged</span></div></div>
+<div class="takeaways"><div><span class="takeaway-name">Split-K optimization</span><strong>4.9× slower</strong><span>Cap of 4 blocks · M=1</span></div><div><span class="takeaway-name">GPTQ reconstruction</span><strong>18% slower</strong><span>Proposed cutoff · M=50</span></div></div>
 </section>
 <section id="splitk"><p class="section-number">01 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67795">vLLM PR #67795</a></p><h2>Fewer blocks made the kernel slower.</h2>
 <p><strong>The idea:</strong> Reduce K-split GPU blocks from 32 to four to cut atomic updates. This leaves fewer GPU blocks running in parallel.</p>
@@ -22,10 +22,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <div class="bar-row"><span class="bar-name">Split-K cap = 4</span><div class="bar-track"><span class="bar-fill regressed" style="--w:100%"></span></div><strong class="bar-number">82 µs</strong></div>
 </div></div>
 <p><strong>Correctness:</strong> All versions passed the numerical check (relative L2 below 0.01).</p>
-<div class="next-steps"><strong>Proposed next steps</strong><ul><li>Use Nsight Compute to measure occupancy, register usage and atomic stalls.</li><li>Test more GPU models and matrix shapes before proposing a dispatch rule.</li><li>Only revisit the cap if repeatable improvements outweigh regressions.</li></ul><p class="evidence-qualification">The code runs fewer K-split blocks, and the measured latency rose from 17 to 82 µs. We still need GPU hardware counters to confirm why it got slower.</p></div>
+<div class="next-steps"><strong>Proposed next steps</strong><ul><li>Use Nsight Compute to measure occupancy, register usage and atomic stalls.</li><li>Test more GPU models and matrix shapes before proposing a dispatch rule.</li><li>Only revisit the cap if repeatable improvements outweigh regressions.</li></ul><p class="evidence-qualification">The change reduced K-split blocks from 32 to 4, but latency jumped from 17 to 82 µs. That ruled out the proposed optimization. GPU profiling could help explain what caused the slowdown.</p></div>
 <p><a class="article-link" href="https://github.com/tryambak2019/vllm/tree/7c99a8103a17e83fc977b12341caaff69d5ceb80/.github/pr-67795/results/m1-sm120-20261123">Raw split-K results and checksums ↗</a></p></section>
 <section id="cutoff"><p class="section-number">02 · <a class="article-link" href="https://github.com/vllm-project/vllm/pull/67794">vLLM PR #67794</a></p><h2>GPTQ reconstruction increased latency.</h2>
-<p><strong>The idea:</strong> The current GPTQ rule switches to reconstruction above M=50. The proposal lowered the cutoff to M=32, meaning M=50 uses reconstruction on all <code>sm_120</code> GPUs, with the expectation of lower latency.</p>
+<p><strong>The idea:</strong> GPTQ currently switches to reconstruction above M=50. The proposal lowered the cutoff to M=32, expecting faster execution by using reconstruction at M=50 on <code>sm_120</code> GPUs.</p>
 <div class="chart-card"><div class="chart-top"><div><h3>Fused versus reconstruction at M=32 and M=50</h3><p>M is the number of input rows (tokens) in the matrix multiplication. K=N=4096, GPTQ 4-bit, group size 128.</p></div><span class="chart-label">Latency (µs) · lower is better</span></div>
 <div aria-label="At 32 rows, fused 40 microseconds and reconstruction 58 microseconds. At 50 rows, fused 53 microseconds and reconstruction 62 microseconds. Only the 50-row selection would change under the proposed cutoff." class="latency-bars grouped" role="img">
 <div class="chart-group"><div class="chart-group-title">M = 32</div>
@@ -117,4 +117,9 @@ html{scroll-padding-top:90px}body{font-size:16px}main{min-width:0}
 @media(max-width:360px){.gptq-study .bar-row{grid-template-columns:73px minmax(0,1fr) 48px;gap:6px}.gptq-study .bar-name{font-size:.73rem}.gptq-study .bar-number{font-size:.76rem}.gptq-study .takeaways strong{font-size:1.3rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
+
+.gptq-study .takeaways{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gptq-study .takeaways .takeaway-name{display:block;color:var(--ink);font-size:1rem;font-weight:700;line-height:1.35;margin-bottom:13px}
+.gptq-study .takeaways strong{display:block;margin-bottom:8px}
+@media(max-width:640px){.gptq-study .takeaways{grid-template-columns:1fr}}
 </style>
