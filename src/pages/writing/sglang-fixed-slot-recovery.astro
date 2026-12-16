@@ -1,0 +1,165 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout
+  title="Recovering a Failed Expert-Parallel Rank Without Restarting SGLang — Tryambak Kaushik"
+  currentPath="/writing/sglang-fixed-slot-recovery/"
+  description="A grounded engineering account of fixed-slot Elastic EP recovery in SGLang: the safety contract, review-driven hardening, and two-node B200/RDMA validation."
+>
+  <article class="article-shell recovery-study">
+    <header class="article-hero">
+      <div class="breadcrumbs"><a href="/">Home</a><span>/</span><a href="/#writing">Writing</a><span>/</span><span>Elastic EP recovery</span></div>
+      <p class="eyebrow">Distributed inference · Fault recovery · SGLang</p>
+      <h1>Recovering a failed expert-parallel rank <em>without restarting the world.</em></h1>
+      <p class="dek">A fixed slot is easy to describe and hard to restore safely. The replacement must inherit an identity, not stale state—and the runtime must prove that the rank can serve before declaring recovery complete.</p>
+      <div class="article-meta"><span>Tryambak Kaushik</span><span>16 December 2026</span><span>10 min read</span><span>PR open · prototype validated</span></div>
+    </header>
+
+    <div class="article-layout">
+      <aside class="article-rail" aria-label="Article contents">
+        <p>In this article</p>
+        <a href="#problem">The failure</a>
+        <a href="#contract">The safety contract</a>
+        <a href="#review">Review changed the design</a>
+        <a href="#evidence">Hardware evidence</a>
+        <a href="#limits">What it does not prove</a>
+        <a href="#scorecard">Evidence scorecard</a>
+        <a href="#status">Current status</a>
+        <a href="#sources">Sources</a>
+      </aside>
+
+      <div class="article-body">
+        <section id="problem">
+          <p class="section-number">The failure model</p>
+          <h2>Replacing capacity is not the same as recovering membership.</h2>
+          <p class="lead">In expert-parallel inference, a global rank is part of a distributed identity. If rank 1 dies, launching another GPU process does not make it rank 1. The runtime must reject stale joiners, prevent traffic from reaching the missing slot, reconnect both sides of the communication path, and prove the replacement can execute inference.</p>
+          <div class="evidence-strip" aria-label="Validated experiment summary">
+            <div><strong>2</strong><span>distinct B200 nodes</span></div>
+            <div><strong>1</strong><span>failed rank replaced in place</span></div>
+            <div><strong>0</strong><span>survivor restarts</span></div>
+          </div>
+          <p>The scoped implementation in <a class="article-link" href="https://github.com/sgl-project/sglang/pull/42780">SGLang PR #42780</a> targets a deliberately narrow topology: tensor parallelism 1, one process per allocation, Mooncake for recoverable process-group membership, and NIXL for MoE communication. Narrow scope is a feature here. Recovery code that claims broad support before one exact failure path is proven is a liability, not resilience.</p>
+          <blockquote>The real completion condition is not “a replacement process started.” It is “the intended slot rejoined the intended runtime generation, reconnected to every required peer, and completed a correlated forward pass.”</blockquote>
+        </section>
+
+        <section id="contract">
+          <p class="section-number">The safety contract</p>
+          <h2>Five conditions separate recovery from wishful thinking.</h2>
+          <div class="contract-grid">
+            <article><span>Identity</span><h3>Bind the replacement</h3><p>Validate the runtime instance, topology generation, recovery operation, allocation, and fixed global rank. A process with the right offset but the wrong generation is stale.</p></article>
+            <article><span>Isolation</span><h3>Fence the failed slot</h3><p>Stop dispatch to the failed rank and disconnect its NIXL peers before admitting replacement state. Otherwise old and new endpoints can overlap.</p></article>
+            <article><span>Reconnection</span><h3>Require both sides</h3><p>Publish fresh endpoint data in operation- and allocation-scoped TCPStore namespaces, then use the existing two-sided connection flow and wait for per-rank acknowledgements.</p></article>
+            <article><span>Readiness</span><h3>Warm the recovered path</h3><p>Run an internal, recovery-correlated forward. Process-group membership alone does not prove that routing, kernels, or the data path are usable.</p></article>
+            <article><span>Lifecycle</span><h3>Retire terminal state</h3><p>Preserve the result for idempotent retry, but release in-flight exclusion after success or failure so a later recovery can be admitted.</p></article>
+          </div>
+          <div class="recovery-flow" role="img" aria-label="Failed rank is fenced, a replacement with the same rank is admitted, peers reconnect, warmup runs, and readiness is published">
+            <div class="failed"><small>Rank 1</small><strong>Failed</strong></div><i>→</i>
+            <div><small>Control plane</small><strong>Fence</strong></div><i>→</i>
+            <div><small>Replacement</small><strong>Bind rank 1</strong></div><i>→</i>
+            <div><small>All peers</small><strong>Reconnect</strong></div><i>→</i>
+            <div class="ready"><small>Inference path</small><strong>Warmup → ready</strong></div>
+          </div>
+          <p>This is intentionally stricter than ordinary liveness. A health endpoint can say a process is alive while the recovered data path is unusable. The recovery result therefore needs both control-plane correlation and data-plane evidence.</p>
+        </section>
+
+        <section id="review">
+          <p class="section-number">Review-driven hardening</p>
+          <h2>The first version was not safe enough.</h2>
+          <p>Julien Mancuso’s review found nine reproducible control-path defects: seven P1 and two P2. They were not cosmetic. Several could deadlock recovery, terminate the scheduler, publish false readiness, corrupt retained scale results, or leave every later operation blocked.</p>
+          <div class="finding-list">
+            <div><strong>Quorum error</strong><p>The failed rank was still counted among expected control replies. Recovery could wait for the dead member to acknowledge its own replacement.</p></div>
+            <div><strong>False readiness</strong><p>A successful request could mark recovery ready even if the replacement disappeared during warmup. The fix requires the target slot and topology generation to remain active.</p></div>
+            <div><strong>State corruption</strong><p>Recovery reused fields belonging to a completed scale operation. Separate recovery result and error state now preserve scale history.</p></div>
+            <div><strong>Retry and terminal races</strong><p>Unknown submission, late acceptance, and terminal phases could become permanent or overwrite newer state. Immutable identity and terminal-state precedence made retries reconcilable.</p></div>
+          </div>
+          <p>The review also caught out-of-bounds rank access before validation, tokenizer-less warmup failure, and an asynchronous test that was counted without being awaited. The response added regressions for each finding and brought the focused CPU suite to 48 passing tests plus three subtests.</p>
+          <p class="boundary"><strong>Why include the failures?</strong> Because recovery quality is defined by adversarial interleavings, not by the happy-path diff. The strongest evidence in this work is the sequence: reproducible finding → bounded fix → regression → hardware failure injection.</p>
+        </section>
+
+        <section id="evidence">
+          <p class="section-number">Two-node hardware validation</p>
+          <h2>The replacement served through the recovered rank.</h2>
+          <p>On 30 October, Julien independently reported a passing run on two distinct NVIDIA B200/RDMA nodes. The test pinned the PR commit, harness commit, and container image digest shown below.</p>
+          <div class="setup-table" aria-label="Pinned validation inputs">
+            <div><strong>PR commit</strong><span><code>b3212cb158a0</code></span></div>
+            <div><strong>Harness commit</strong><span><code>e5c7538b8170</code></span></div>
+            <div><strong>Image digest</strong><span><code>sha256:e1f6945ede6b…</code></span></div>
+            <div><strong>Hardware</strong><span>Two distinct NVIDIA B200/RDMA nodes</span></div>
+          </div>
+          <div class="proof-list">
+            <div><b>01</b><p>Rank 1 was proven dead before replacement; the surviving rank remained running.</p></div>
+            <div><b>02</b><p>The new process recovered the same fixed slot, with stale endpoint scope isolated.</p></div>
+            <div><b>03</b><p>Both ranks emitted connection markers and correlated readiness followed internal warmup.</p></div>
+            <div><b>04</b><p>Inference was explicitly routed through recovered rank 1.</p></div>
+            <div><b>05</b><p>Healthy and recovered rank 1 returned exactly matching <code>output_ids</code> for identical deterministic requests.</p></div>
+            <div><b>06</b><p>Cleanup was independently verified.</p></div>
+          </div>
+          <p>An earlier 14 October attempt failed during argument resolution before baseline inference. That failure exposed an ordering bug between automatic Elastic EP geometry and EPLB validation. It was fixed and the later passing result explicitly superseded the inconclusive run. This distinction matters: configured RDMA devices are not proof of an RDMA recovery path; a request traversing the recovered rank is.</p>
+        </section>
+
+        <section id="limits">
+          <p class="section-number">Boundaries</p>
+          <h2>What this result does not prove.</h2>
+          <ul class="limit-list">
+            <li><strong>Not merged.</strong> PR #42780 remains open and depends on the still-open bootstrap PR #39834.</li>
+            <li><strong>Not topology-general.</strong> The validated milestone is TP1 fixed-slot replacement with Mooncake membership and NIXL MoE communication. It does not establish pure NIXL/NCCL process-group recovery, packed multi-rank allocations, primary-authority failover, or arbitrary rank remapping.</li>
+            <li><strong>Not a performance result.</strong> No recovery-time distribution, request interruption budget, throughput impact, or repeated-fault soak result was reported.</li>
+            <li><strong>Not broad hardware coverage.</strong> One pinned two-node B200/RDMA configuration proves feasibility for that composition, not portability across fabrics, GPU generations, models, or deployment controllers.</li>
+            <li><strong>Not production readiness.</strong> Latest recorded PR CI is failing and the branch must be rebased after its dependency lands.</li>
+          </ul>
+          <p>The honest conclusion is narrower and still useful: the experiment demonstrates that a failed non-primary rank can be replaced in the same slot while a survivor stays up, and that traffic can traverse the recovered rank under the tested configuration.</p>
+        </section>
+
+        <section id="scorecard">
+          <p class="section-number">Evidence scorecard</p>
+          <h2>Strong systems evidence; incomplete product evidence.</h2>
+          <div class="score-grid">
+            <article><strong>8/10</strong><h3>Mechanism evidence</h3><p>Independent failure injection exercised death, fencing, reconnection, warmup, recovered-rank routing, output parity, and cleanup. Missing: repeated runs and a fault matrix.</p></article>
+            <article><strong>4/10</strong><h3>Production readiness</h3><p>Open dependency, failing CI, unmerged code, narrow topology, and no recovery SLO measurements prevent a higher score.</p></article>
+            <article><strong>8/10</strong><h3>Systems impact</h3><p>The work addresses a real availability boundary: restoring capacity without restarting surviving ranks. Broader impact depends on merge and orchestrator integration.</p></article>
+            <article><strong>7.5/10</strong><h3>Distinguished-level signal</h3><p>The contract spans identity, failure semantics, distributed coordination, data-plane proof, and independent validation. It is credible portfolio evidence, but not yet organization-wide adoption.</p></article>
+          </div>
+        </section>
+
+        <section id="status">
+          <p class="section-number">Status · 16 December 2026</p>
+          <h2>Validated milestone, unfinished upstream path.</h2>
+          <p>PR #42780 is open, not mergeable in its current state, and has no recorded approval. Its prerequisite, PR #39834, is also open. The recovery branch was last updated on 3 November, while #39834 continued changing through 7 December. The practical next step is not more prose: land or rebase onto the bootstrap dependency, restore green CI, then rerun focused recovery validation if the rebase changes the tested path.</p>
+        </section>
+
+        <section id="sources" class="credit-box">
+          <p class="section-number">Sources &amp; credit</p>
+          <h2>Follow the implementation and review.</h2>
+          <p>Thanks to <a class="article-link" href="https://github.com/julienmancuso">Julien Mancuso</a> for the adversarial review and independent B200/RDMA validation, and to the SGLang maintainers advancing the Elastic EP lifecycle.</p>
+          <div class="source-list">
+            <a href="https://github.com/sgl-project/sglang/pull/42780">Fixed-slot recovery PR<span>Code, review, CI, and validation ↗</span></a>
+            <a href="https://github.com/sgl-project/sglang/pull/42780#issuecomment-6527523948">Passing hardware report<span>Pinned commits, image, and proof points ↗</span></a>
+            <a href="https://github.com/sgl-project/sglang/issues/35376">Elastic EP lifecycle RFC<span>Orchestrator-facing contract and scope ↗</span></a>
+            <a href="https://github.com/sgl-project/sglang/pull/39834">Bootstrap dependency<span>Automatic formation and append lifecycle ↗</span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .recovery-study .article-hero h1{max-width:14ch}
+  .lead{font-size:1.08rem;color:var(--navy)!important}
+  .article-link{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+  .evidence-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:28px 0}
+  .evidence-strip div{background:var(--ink);color:var(--white);border-radius:14px;padding:20px}
+  .evidence-strip strong,.evidence-strip span{display:block}.evidence-strip strong{font:600 2.2rem "Newsreader",serif;color:#8ec5ff}.evidence-strip span{font-size:.82rem;color:#d5deea}
+  .contract-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:28px 0}
+  .contract-grid article{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .contract-grid article:last-child{grid-column:1/-1}.contract-grid span{font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--teal);font-weight:700}.contract-grid h3{margin:16px 0 8px}.contract-grid p{font-size:.9rem;margin:0}
+  .recovery-flow{display:flex;align-items:stretch;gap:7px;margin:30px 0;padding:18px;background:#eaf0fa;border-radius:14px;overflow-x:auto}
+  .recovery-flow div{min-width:115px;flex:1;background:var(--white);border:1px solid #c8d4e7;border-radius:10px;padding:12px}.recovery-flow small,.recovery-flow strong{display:block}.recovery-flow small{font-size:.7rem;color:var(--muted);margin-bottom:5px}.recovery-flow strong{font-size:.84rem}.recovery-flow i{align-self:center;color:var(--muted);font-style:normal}.recovery-flow .failed{border-color:#e8b1ac}.recovery-flow .failed strong{color:var(--red)}.recovery-flow .ready{border-color:#93d6ca}.recovery-flow .ready strong{color:var(--teal)}
+  .finding-list{border-top:1px solid var(--line);margin:26px 0}.finding-list div{display:grid;grid-template-columns:150px 1fr;gap:22px;padding:18px 0;border-bottom:1px solid var(--line)}.finding-list strong{color:var(--ink)}.finding-list p{margin:0;font-size:.91rem}
+  .setup-table{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:24px 0}.setup-table div{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:16px}.setup-table strong,.setup-table span{display:block}.setup-table strong{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--teal);margin-bottom:6px}.setup-table span{font-size:.88rem;overflow-wrap:anywhere}
+  .proof-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}.proof-list div{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:16px;background:var(--white);border:1px solid var(--line);border-radius:12px}.proof-list b{color:var(--blue);font-family:"Newsreader",serif}.proof-list p{font-size:.88rem;margin:0}
+  .limit-list{padding-left:20px;color:#455164}.limit-list li{margin-bottom:15px}
+  .score-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}.score-grid article{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px}.score-grid strong{font:600 2rem "Newsreader",serif;color:var(--blue)}.score-grid h3{margin:14px 0 8px}.score-grid p{font-size:.88rem;margin:0}
+  .source-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}.source-list a{padding:16px;background:var(--white);border:1px solid var(--line);border-radius:12px;color:var(--blue);font-size:.86rem;font-weight:700}.source-list span{display:block;color:var(--muted);font-size:.75rem;font-weight:400;margin-top:4px}
+  @media(max-width:640px){.evidence-strip,.contract-grid,.setup-table,.proof-list,.score-grid,.source-list{grid-template-columns:1fr}.contract-grid article:last-child{grid-column:auto}.finding-list div{grid-template-columns:1fr;gap:6px}.recovery-flow{padding:14px}.recovery-study .article-hero h1{font-size:3rem}}
+</style>
