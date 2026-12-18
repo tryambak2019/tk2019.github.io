@@ -7,12 +7,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="hero-intro">
       <p class="eyebrow">Enterprise AI · Data platforms · Production systems</p>
       <h1 id="hero-title">I lead enterprise AI from strategy to <em>adoption and reliable operations.</em></h1>
-      <p class="hero-copy">I’m Tryambak Kaushik, an engineering leader with 15+ years across software, AI, cloud, and data platforms. I connect business needs to architecture, implementation, and reliable operation.</p>
+      <p class="hero-copy">I am Tryambak Kaushik, an engineering leader with 15+ years across software, AI, cloud, and data platforms. I connect business needs to architecture, implementation, and reliable operation.</p>
     </div>
     <aside class="impact-panel" aria-label="Selected experience">
       <p class="panel-label">Selected experience</p>
       <div><strong>Enterprise adoption</strong><span>Built an alternative to a multi-million-dollar external platform, adopted by sales, marketing, and other customer-facing teams.</span></div>
-      <div><strong>Petabyte-scale foundation</strong><span>Delivered within a telecom data-platform organization responsible for petabyte-scale data.</span></div>
+      <div><strong>Petabyte-scale data platform</strong><span>Delivered production capabilities on an established data platform operating at petabyte scale.</span></div>
       <div><strong>End-to-end ownership</strong><span>AI application, platform architecture, cloud delivery, security, and operations.</span></div>
     </aside>
   </section>
@@ -103,6 +103,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 </BaseLayout>
 
 <style>
+  @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 2px),calc(6.5vw - 2px),calc(5.8rem - 2px))}}
   .work-group-heading{margin:0}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
   .recovery-flow div{min-width:0;flex:1;background:var(--white);border:1px solid #c8d4e7;border-radius:9px;padding:12px}
