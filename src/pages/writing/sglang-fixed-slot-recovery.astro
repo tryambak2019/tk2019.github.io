@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Recovering a Failed GPU Rank Without Restarting Its Peers — Tryambak Kaushik"
+  currentPath="/writing/sglang-fixed-slot-recovery/"
+  description="A fixed-slot recovery path for replacing a failed SGLang expert-parallel rank without restarting its surviving peers."
+>
+  <article class="article-shell recovery-study">
+    <header class="article-hero">
+      <p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>Elastic EP recovery</p>
+      <p class="eyebrow">SGLang · Distributed inference recovery</p>
+      <h1>Recovering a failed GPU rank <em>without restarting its peers.</em></h1>
+    </header>
+
+    <div class="article-layout">
+      <aside aria-label="On this page" class="article-rail">
+        <strong>On this page</strong>
+        <a href="#results">At a glance</a>
+        <a href="#problem">1. The recovery problem</a>
+        <a href="#method">2. How it works</a>
+        <a href="#hardware">3. Hardware validation</a>
+        <a href="#limits">4. Test boundaries</a>
+        <a href="#outcome">5. What happened</a>
+        <a href="#sources">Credit</a>
+      </aside>
+
+      <div class="article-body">
+        <section id="results">
+          <p class="section-number">At a glance</p>
+          <div class="takeaways">
+            <div>
+              <strong>Healthy ranks keep running</strong>
+              <span>A failed rank can be replaced without restarting its surviving peers.</span>
+            </div>
+            <div>
+              <strong>The empty slot comes back</strong>
+              <span>A replacement takes over the missing rank's place in the group.</span>
+            </div>
+            <div>
+              <strong>Inference uses the new rank</strong>
+              <span>The recovered path is exercised before the replacement reports ready.</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="problem">
+          <p class="section-number">01 · The recovery problem</p>
+          <h2>Recovering a rank takes more than restarting a process.</h2>
+          <p>Restarting the container brings back a process, but not its place in the distributed group. The replacement must reclaim the same rank, discard stale connections, reconnect to surviving peers and pass an inference check before receiving traffic. Until then, work must avoid that rank.</p>
+        </section>
+
+        <section id="method">
+          <p class="section-number">02 · How it works</p>
+          <h2>Bind, fence, reconnect, verify.</h2>
+          <div class="method-grid">
+            <div><h3>1. Confirm the replacement</h3><p>Match the runtime instance, topology generation, recovery operation, allocation and global rank.</p></div>
+            <div><h3>2. Isolate the failed slot</h3><p>Stop dispatch to the missing rank and disconnect its old NIXL peers.</p></div>
+            <div><h3>3. Reconnect the group</h3><p>Publish operation-scoped endpoint data, reconnect the peers and wait for their acknowledgements.</p></div>
+            <div><h3>4. Verify the restored path</h3><p>Run a correlated internal warmup before publishing recovery readiness.</p></div>
+          </div>
+          <div class="recovery-flow" role="img" aria-label="Rank 1 fails, the survivor fences the slot, the replacement claims rank 1, both ranks reconnect, and warmup passes.">
+            <div class="failed"><small>Rank 1</small><strong>Fails</strong></div><i>→</i>
+            <div><small>Survivor</small><strong>Fences slot</strong></div><i>→</i>
+            <div><small>Replacement</small><strong>Claims rank 1</strong></div><i>→</i>
+            <div><small>Both ranks</small><strong>Reconnect</strong></div><i>→</i>
+            <div class="ready"><small>Recovered path</small><strong>Warmup passes</strong></div>
+          </div>
+        </section>
+
+        <section id="hardware">
+          <p class="section-number">03 · Hardware validation</p>
+          <h2>Tested on two B200/RDMA nodes.</h2>
+          <p>Rank 0 stayed live while a replacement reclaimed rank 1 and completed a deterministic request.</p>
+          <div class="setup-table">
+            <div><strong>Hardware</strong><span>Two NVIDIA B200/RDMA nodes</span></div>
+            <div><strong>Topology</strong><span>TP1 fixed-slot replacement</span></div>
+            <div><strong>Membership</strong><span>Mooncake process-group recovery</span></div>
+            <div><strong>MoE transport</strong><span>NIXL communication path</span></div>
+          </div>
+        </section>
+
+        <section id="limits">
+          <p class="section-number">04 · What the test can't tell us</p>
+          <ul class="limit-list">
+            <li><strong>Performance over time.</strong> The test did not measure recovery latency, request interruption or behavior under repeated failures.</li>
+            <li><strong>Broader applicability.</strong> The evidence covers one TP1, Mooncake and NIXL configuration on B200/RDMA nodes.</li>
+          </ul>
+        </section>
+
+        <section id="outcome">
+          <p class="section-number">05 · What happened</p>
+          <h2>In review.</h2>
+          <p>Next: broaden the work to packed-rank recovery, primary-rank failure and repeated-fault validation.</p>
+        </section>
+
+        <section id="sources">
+          <p class="section-number">Credit &amp; reproducibility</p>
+          <h2>Follow the evidence.</h2>
+          <p>Thanks to <a class="article-link" href="https://github.com/julienmancuso">Julien Mancuso</a> for the technical review and independent B200/RDMA validation.</p>
+          <div class="source-list single-source">
+            <a href="https://github.com/sgl-project/sglang/pull/42780">SGLang PR #42780<span>Implementation, discussion and validation evidence ↗</span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .recovery-study .article-hero{padding-top:clamp(32px,5vw,64px);padding-bottom:35px}
+  .recovery-study .article-hero h1{font-size:clamp(2.5rem,5.4vw,4.9rem);line-height:1.08;max-width:17ch;margin:14px 0 15px}
+  .recovery-study .article-layout{grid-template-columns:minmax(145px,175px) minmax(0,770px);gap:clamp(28px,5vw,75px);padding-top:40px}
+  .recovery-study .article-body section{padding-bottom:clamp(42px,6vw,70px)}
+  .recovery-study .article-body h2{font-size:clamp(1.8rem,3.4vw,2.65rem);line-height:1.15;max-width:21ch;margin:10px 0 18px}
+  .recovery-study .article-body p{line-height:1.65;margin-bottom:18px}
+  .recovery-study .takeaways{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0 22px}
+  .recovery-study .takeaways>div{min-width:0;min-height:175px;display:flex;flex-direction:column;padding:17px}
+  .recovery-study .takeaways strong{font-size:1.32rem;line-height:1.18;color:var(--ink);margin-bottom:9px}
+  .recovery-study .takeaways span:last-child{font-size:.8rem;line-height:1.45;margin-top:0}
+  .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:27px 0;background:#eaf0fa;border-radius:14px}
+  .recovery-flow div{min-width:0;flex:1;background:white;border:1px solid #c8d4e7;border-radius:9px;padding:12px}
+  .recovery-flow small,.recovery-flow strong{display:block}.recovery-flow small{color:var(--muted);font-size:.67rem;margin-bottom:5px}.recovery-flow strong{font-size:.78rem}
+  .recovery-flow i{align-self:center;color:var(--muted);font-style:normal}.recovery-flow .failed{border-color:#e8b1ac}.recovery-flow .failed strong{color:var(--red)}.recovery-flow .ready{border-color:#93d6ca}.recovery-flow .ready strong{color:var(--teal)}
+  .single-source{grid-template-columns:minmax(0,1fr);max-width:380px}
+  @media(max-width:900px){.recovery-study .article-layout{grid-template-columns:1fr}.recovery-study .article-rail{display:none}}
+  @media(max-width:640px){.recovery-study .article-hero h1{font-size:clamp(2.35rem,11vw,3.2rem)}.recovery-study .takeaways{grid-template-columns:1fr}.recovery-study .takeaways>div{min-height:0}.recovery-flow{display:grid;grid-template-columns:1fr}.recovery-flow i{transform:rotate(90deg);justify-self:center}.recovery-study .method-grid,.recovery-study .setup-table{grid-template-columns:1fr}}
+</style>
