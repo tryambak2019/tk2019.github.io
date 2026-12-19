@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="Homepage AI Work Preview — Tryambak Kaushik" currentPath="/homepage-ai-work-preview/" description="Preview of AI inference and AI deployment work on Tryambak Kaushik's homepage.">
+<BaseLayout title="Homepage AI Work Preview — Tryambak Kaushik" currentPath="/" description="Preview of AI inference and AI deployment work on Tryambak Kaushik's homepage.">
   <section class="home-hero" aria-labelledby="hero-title">
     <div class="hero-intro">
       <p class="eyebrow">Enterprise AI · Data platforms · Production systems</p>
@@ -11,9 +11,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
     <aside class="impact-panel" aria-label="Selected experience">
       <p class="panel-label">Selected experience</p>
-      <div><strong>Enterprise adoption</strong><span>Built an alternative to a multi-million-dollar external platform, adopted by sales, marketing, and other customer-facing teams.</span></div>
-      <div><strong>Petabyte-scale data platform</strong><span>Delivered production capabilities on an established data platform operating at petabyte scale.</span></div>
-      <div><strong>End-to-end ownership</strong><span>AI application, platform architecture, cloud delivery, security, and operations.</span></div>
+      <div><strong>Enterprise adoption</strong><span>Built an alternative to a multi-million-dollar external platform, adopted by customer-facing teams.</span></div>
+      <div><strong>Platform delivery acceleration</strong><span>Reduced application build time from three months to one through reusable platform components and templates.</span></div>
+      <div><strong>Organization-wide modernization</strong><span>Led the migration of 500+ repositories serving 1,600+ developers, while standardizing shared CI/CD workflows and authentication.</span></div>
     </aside>
   </section>
 
@@ -27,7 +27,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <article><span>03</span><h3>Multidisciplinary leadership</h3><p>Aligning technical teams, business stakeholders, executives, external partners, and delivery constraints.</p></article>
   </section>
 
-  <section id="inference" class="section work-section">
+  <section id="work" class="section work-section">
     <h2 class="work-group-heading">AI inference</h2>
 
     <article class="work-feature">
@@ -103,7 +103,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 </BaseLayout>
 
 <style>
-  @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 2px),calc(6.5vw - 2px),calc(5.8rem - 2px))}}
+  @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 6px),calc(6.5vw - 6px),calc(5.8rem - 6px))}}
   .work-group-heading{margin:0}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
   .recovery-flow div{min-width:0;flex:1;background:var(--white);border:1px solid #c8d4e7;border-radius:9px;padding:12px}
