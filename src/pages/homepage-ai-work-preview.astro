@@ -117,11 +117,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
 <style>
   :global(.site-header nav a[href="#value"]){display:none}
-  @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 6px),calc(6.5vw - 6px),calc(5.8rem - 6px))}}
+  @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 10px),calc(6.5vw - 10px),calc(5.8rem - 10px))}}
+  .work-section{padding:72px 0 0}
+  .writing-section{padding:72px 0 56px}
   .work-group-heading{margin:0}
-  .ongoing-feature{padding-top:40px;padding-bottom:40px}
+  .work-section .work-feature{margin-top:0;padding:40px 0}
+  .work-section .work-group-heading + .work-feature{margin-top:32px}
   .ongoing-title{font-family:"Newsreader",serif;font-size:1.55rem;line-height:1.15;margin:8px 0 0}
   .ongoing-feature .work-copy>p:not(.work-tags){font-size:1rem;max-width:720px}
+  .work-section .link-list{margin-top:20px}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
   .recovery-flow div{min-width:0;flex:1;background:var(--white);border:1px solid #c8d4e7;border-radius:9px;padding:12px}
   .recovery-flow small,.recovery-flow strong{display:block}
@@ -138,5 +142,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .lifecycle-results strong{color:var(--blue)}
   .result-cards span,.lifecycle-results span{font-size:.8rem;color:var(--muted)}
   .next-step{background:var(--paper-2);padding:15px 18px;border-left:3px solid var(--teal);font-size:.9rem}
-  @media(max-width:640px){.recovery-flow{display:grid;grid-template-columns:1fr}.recovery-flow i{transform:rotate(90deg);justify-self:center}.result-cards,.lifecycle-results{grid-template-columns:1fr}}
+  .contact-section{margin-top:48px;padding-top:72px;padding-bottom:72px}
+  @media(max-width:640px){
+    .work-section,.writing-section{padding-top:56px}
+    .work-section .work-group-heading + .work-feature{margin-top:24px}
+    .work-section .work-feature{padding:32px 0}
+    .contact-section{margin-top:32px;padding-top:56px;padding-bottom:56px}
+    .recovery-flow{display:grid;grid-template-columns:1fr}
+    .recovery-flow i{transform:rotate(90deg);justify-self:center}
+    .result-cards,.lifecycle-results{grid-template-columns:1fr}
+  }
 </style>
