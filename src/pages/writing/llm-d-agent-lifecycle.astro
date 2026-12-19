@@ -1,0 +1,230 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Freeing Agent Workers During AI Inference — Tryambak Kaushik"
+  currentPath="/writing/llm-d-agent-lifecycle/"
+  description="A measured proof of concept for suspending AI agents during llm-d inference, releasing their workers, and resuming each request safely."
+>
+  <article class="article-shell lifecycle-study">
+    <header class="article-hero">
+      <p class="breadcrumbs"><a href="/">Home</a><span>/</span>Writing<span>/</span>Agent lifecycle</p>
+      <p class="eyebrow">llm-d · Agent lifecycle · GPU inference</p>
+      <h1>Freeing agent workers <em>during AI inference.</em></h1>
+    </header>
+
+    <div class="article-layout">
+      <aside aria-label="On this page" class="article-rail">
+        <strong>On this page</strong>
+        <a href="#results">At a glance</a>
+        <a href="#problem">1. Workers tied up by inference</a>
+        <a href="#method">2. How it works</a>
+        <a href="#validation">3. Validation</a>
+        <a href="#limits">4. What the test can't tell us</a>
+        <a href="#next">5. Next steps</a>
+        <a href="#source">Source</a>
+      </aside>
+
+      <div class="article-body">
+        <section id="results">
+          <p class="section-number">At a glance</p>
+
+          <div class="takeaways">
+            <div>
+              <strong>Live llm-d inference completed</strong>
+              <span>Five actors completed requests through Agent Substrate, Envoy, llm-d EPP and vLLM.</span>
+            </div>
+            <div>
+              <strong>Actors suspended while waiting</strong>
+              <span>They released their workers during inference and resumed when their results were ready.</span>
+            </div>
+            <div>
+              <strong>Running time fell 30.3%</strong>
+              <span>Observed aggregate actor running time fell in one paired GPU run, while application latency increased by 1.5 seconds.</span>
+            </div>
+          </div>
+
+          <div class="metric-grid" role="group" aria-label="Worker running time and application latency comparison">
+            <div class="metric-card">
+              <h2>Worker running time</h2>
+              <p class="metric-outcome">30.3% lower</p>
+
+              <div class="bar-row">
+                <span>Wake-on-completion</span>
+                <div class="bar-track"><i class="wake worker-wake"></i></div>
+                <strong>2.74</strong>
+              </div>
+              <div class="bar-row">
+                <span>Always-on</span>
+                <div class="bar-track"><i class="always full"></i></div>
+                <strong>3.94</strong>
+              </div>
+
+              <p class="metric-note">Actor-seconds: running time summed across all five actors.</p>
+            </div>
+
+            <div class="metric-card">
+              <h2>Application latency</h2>
+              <p class="metric-outcome">1.5 seconds higher</p>
+
+              <div class="bar-row">
+                <span>Wake-on-completion</span>
+                <div class="bar-track"><i class="wake full"></i></div>
+                <strong>2.40 s</strong>
+              </div>
+              <div class="bar-row">
+                <span>Always-on</span>
+                <div class="bar-track"><i class="always latency-always"></i></div>
+                <strong>0.86 s</strong>
+              </div>
+
+              <p class="metric-note">Elapsed time from test start until all five actors finished.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="problem">
+          <p class="section-number">01 · Workers tied up by inference</p>
+          <p class="section-copy">Agents often spend most of their time waiting for a model response. In this experiment, Agent Substrate suspended them while llm-d handled inference, freeing their workers and reducing observed running time. The experiment was designed to preserve unfinished work, wake the right actor when the result arrived and complete each request only once.</p>
+        </section>
+
+        <section id="method">
+          <p class="section-number">02 · How it works</p>
+
+          <div class="method-grid">
+            <div>
+              <h3>1. Preserve the pending task</h3>
+              <p>Store the request identity and generation so the work survives suspension and restoration.</p>
+            </div>
+            <div>
+              <h3>2. Suspend the waiting actor</h3>
+              <p>Release the actor's worker while its inference request continues through llm-d.</p>
+            </div>
+            <div>
+              <h3>3. Commit the result, then wake</h3>
+              <p>Make the inference result durable before completion ingress resumes the actor.</p>
+            </div>
+            <div>
+              <h3>4. Resume and finish the request</h3>
+              <p>Restore the unfinished work, retrieve its result and ignore repeated completion notifications.</p>
+            </div>
+          </div>
+
+          <div class="lifecycle-flow" role="img" aria-label="The actor submits a request and suspends. Inference commits the result, completion wakes the actor, and the request completes.">
+            <div><small>Actor</small><strong>Submits request</strong></div><i>→</i>
+            <div><small>Actor</small><strong>Suspends</strong></div><i>→</i>
+            <div><small>Inference</small><strong>Result commits</strong></div><i>→</i>
+            <div><small>Completion</small><strong>Wakes actor</strong></div><i>→</i>
+            <div class="ready"><small>Request</small><strong>Completed</strong></div>
+          </div>
+        </section>
+
+        <section id="validation">
+          <p class="section-number">03 · Validation</p>
+
+          <div class="validation-list">
+            <div>
+              <strong>Synthetic wait</strong>
+              <p><b>Across three paired runs, five actors completed all 30 tasks once.</b> With a deterministic two-second wait, aggregate actor running time was 84.4% lower, while mean latency was 0.19 seconds higher.</p>
+            </div>
+            <div>
+              <strong>Live inference</strong>
+              <p><b>In one paired run, five actors used a warmed Qwen3-1.7B endpoint.</b> Requests travelled through Agent Substrate, Envoy, llm-d EPP and vLLM. Five duplicate notifications caused zero duplicate result applications.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="limits">
+          <p class="section-number">04 · What the test can't tell us</p>
+          <ul class="limit-list">
+            <li><strong>Production performance.</strong> One warmed paired run with short outputs cannot establish latency distributions or sustained capacity.</li>
+            <li><strong>GPU efficiency.</strong> The test did not measure GPU time, memory use, throughput, TTFT, energy or cost.</li>
+            <li><strong>Scale and resilience.</strong> The experiment covered five actors and controller-driven wake, not larger worker pools, durable notification, repeated failures or recovery under load.</li>
+          </ul>
+        </section>
+
+        <section id="next">
+          <p class="section-number">05 · Next steps</p>
+          <p class="next-copy">The next phase is tracked through the broader llm-d and Agent Substrate reference architecture and co-design program.</p>
+          <a class="roadmap-link" href="https://github.com/llm-d/llm-d/issues/3308">Follow the llm-d and Agent Substrate co-design roadmap</a>
+        </section>
+
+        <section id="source">
+          <p class="section-number">Source</p>
+          <a class="source-link" href="https://github.com/tryambak2019/llm-d/tree/poc/llm-d-agentic-lifecycle/experiments/agentic-lifecycle-poc">Source, tests and generated artifacts</a>
+        </section>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .lifecycle-study .article-hero{padding-top:clamp(32px,5vw,64px);padding-bottom:35px}
+  .lifecycle-study .article-hero h1{font-size:clamp(2.5rem,5.4vw,4.9rem);line-height:1.08;max-width:16ch;margin:14px 0 15px}
+  .lifecycle-study .article-layout{grid-template-columns:minmax(170px,205px) minmax(0,800px);gap:clamp(28px,5vw,70px);padding-top:40px}
+  .lifecycle-study .article-body section{padding-bottom:clamp(56px,7vw,96px)}
+  .lifecycle-study .section-copy{max-width:44rem;font-size:1.02rem;line-height:1.72;margin:28px 0 0}
+  .lifecycle-study .takeaways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:28px 0 16px}
+  .lifecycle-study .takeaways>div{min-width:0;min-height:215px;display:flex;flex-direction:column;justify-content:flex-start;padding:25px;background:#fff;border:1px solid var(--line);border-radius:13px}
+  .lifecycle-study .takeaways strong{font-size:1.28rem;line-height:1.2;color:var(--ink);margin-bottom:13px}
+  .lifecycle-study .takeaways span{font-size:.84rem;line-height:1.55;color:var(--muted)}
+
+  .metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .metric-card{min-width:0;min-height:270px;display:flex;flex-direction:column;padding:25px;background:#fff;border:1px solid var(--line);border-radius:13px}
+  .metric-card h2{font-family:inherit!important;font-size:1rem!important;line-height:1.25!important;margin:0!important;max-width:none!important}
+  .metric-outcome{color:var(--blue);font-family:var(--font-serif);font-size:1.9rem;line-height:1.1!important;margin:7px 0 22px!important}
+  .bar-row{display:grid;grid-template-columns:116px minmax(70px,1fr) 47px;gap:9px;align-items:center;margin:8px 0}
+  .bar-row>span{color:var(--muted);font-size:.7rem;line-height:1.25}
+  .bar-row>strong{font-size:.7rem;text-align:right}
+  .bar-track{height:11px;overflow:hidden;background:#e8e5de;border-radius:999px}
+  .bar-track i{display:block;height:100%;border-radius:999px}
+  .bar-track .wake{background:var(--blue)}
+  .bar-track .always{background:var(--ink)}
+  .bar-track .full{width:100%}
+  .bar-track .worker-wake{width:69.5%}
+  .bar-track .latency-always{width:35.8%}
+  .metric-note{margin:auto 0 0!important;padding-top:15px;border-top:1px solid var(--line);color:var(--muted);font-size:.7rem!important;line-height:1.45!important}
+
+  .method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:28px 0 16px}
+  .method-grid>div{min-width:0;min-height:155px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+  .method-grid h3{margin:0 0 10px;font-size:1rem}
+  .method-grid p{margin:0!important;font-size:.84rem;line-height:1.55!important}
+  .lifecycle-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:0;background:#eaf0fa;border-radius:14px}
+  .lifecycle-flow div{min-width:0;flex:1;background:white;border:1px solid #c8d4e7;border-radius:9px;padding:12px}
+  .lifecycle-flow small,.lifecycle-flow strong{display:block}
+  .lifecycle-flow small{color:var(--muted);font-size:.67rem;margin-bottom:5px}
+  .lifecycle-flow strong{font-size:.75rem;line-height:1.3}
+  .lifecycle-flow i{align-self:center;color:var(--muted);font-style:normal}
+  .lifecycle-flow .ready{border-color:#93d6ca}
+  .lifecycle-flow .ready strong{color:var(--teal)}
+
+  .validation-list{margin-top:28px;border-top:1px solid var(--line)}
+  .validation-list>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;padding:25px 0;border-bottom:1px solid var(--line)}
+  .validation-list>div>strong{color:var(--blue);font-family:var(--font-serif);font-size:1.08rem;font-weight:500}
+  .validation-list p{margin:0!important;color:var(--muted);font-size:.84rem;line-height:1.6!important}
+  .validation-list b{color:var(--ink)}
+  .lifecycle-study .limit-list{margin-top:28px}
+  .next-copy{max-width:42rem;margin:28px 0 20px!important}
+  .roadmap-link,.source-link{display:block;padding:18px 20px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;font-weight:700;text-decoration:none}
+  .roadmap-link:hover,.source-link:hover{color:var(--blue);border-color:var(--blue)}
+  .source-link{margin-top:28px}
+
+  @media(max-width:900px){
+    .lifecycle-study .article-layout{grid-template-columns:1fr}
+    .lifecycle-study .article-rail{display:none}
+  }
+  @media(max-width:680px){
+    .lifecycle-study .article-hero h1{font-size:clamp(2.35rem,11vw,3.2rem)}
+    .lifecycle-study .takeaways,.metric-grid,.method-grid{grid-template-columns:1fr}
+    .lifecycle-study .takeaways>div{min-height:0}
+    .metric-card{min-height:255px}
+    .lifecycle-flow{display:grid;grid-template-columns:1fr}
+    .lifecycle-flow i{transform:rotate(90deg);justify-self:center}
+    .validation-list>div{grid-template-columns:1fr;gap:8px}
+  }
+  @media(max-width:430px){
+    .metric-card{padding:21px}
+    .bar-row{grid-template-columns:100px minmax(50px,1fr) 45px}
+  }
+</style>
