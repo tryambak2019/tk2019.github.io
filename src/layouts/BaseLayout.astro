@@ -7,12 +7,14 @@ interface Props {
   title: string;
   description?: string;
   currentPath?: string;
+  noindex?: boolean;
 }
 
 const {
   title,
   description = 'Seasoned engineering leader turning enterprise AI strategy into production systems and business results.',
-  currentPath = '/'
+  currentPath = '/',
+  noindex = false
 } = Astro.props;
 ---
 <!doctype html>
@@ -21,6 +23,7 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#f6f3ed" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
