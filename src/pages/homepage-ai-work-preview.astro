@@ -19,8 +19,31 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <section id="work" class="section work-section">
     <h2 class="work-group-heading">AI inference</h2>
 
+    <article class="work-feature ongoing-feature">
+      <div class="work-index">00</div>
+      <div class="work-copy">
+        <p class="work-tags">Ongoing work</p>
+        <h3 class="ongoing-title">Agent Substrate · llm-d · Co-design</h3>
+        <p>Working toward an enterprise-scale integration between llm-d and Agent Substrate, so agents can release workers during long model calls, resume safely, and keep session and KV-cache state coordinated.</p>
+        <div class="link-list"><a href="https://github.com/llm-d/llm-d/issues/3308" target="_blank" rel="noreferrer">View public co-design roadmap →</a></div>
+      </div>
+    </article>
+
     <article class="work-feature">
       <div class="work-index">01</div>
+      <div class="work-copy">
+        <p class="work-tags">Agent Substrate · llm-d · Agent lifecycle · GPU inference · 2026</p>
+        <p>Suspended five agents while they waited for model responses, then restored their unfinished work and completed each request once. In one paired GPU run, aggregate actor running time fell 30.3%, while application latency increased by 1.5 seconds.</p>
+        <div class="lifecycle-results" aria-label="Agent lifecycle experiment results">
+          <div><strong>30.3% lower</strong><span>Worker running time</span></div>
+          <div><strong>+1.5 seconds</strong><span>Application latency</span></div>
+        </div>
+        <div class="link-list"><a href="/writing/llm-d-agent-lifecycle/">Read case study →</a></div>
+      </div>
+    </article>
+
+    <article class="work-feature">
+      <div class="work-index">02</div>
       <div class="work-copy">
         <p class="work-tags">SGLang · Distributed inference · B200/RDMA · 2026</p>
         <p>Reduced the failure blast radius by enabling a failed GPU rank to be replaced without restarting its surviving peers.</p>
@@ -36,7 +59,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </article>
 
     <article class="work-feature">
-      <div class="work-index">02</div>
+      <div class="work-index">03</div>
       <div class="work-copy">
         <p class="work-tags">vLLM · GPTQ · Blackwell · 2026</p>
         <p>Controlled benchmarks on RTX PRO 6000 Blackwell measured two plausible GPTQ changes against their original implementations. The evidence did not support merging either proposal.</p>
@@ -96,6 +119,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   :global(.site-header nav a[href="#value"]){display:none}
   @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 6px),calc(6.5vw - 6px),calc(5.8rem - 6px))}}
   .work-group-heading{margin:0}
+  .ongoing-feature{padding-top:40px;padding-bottom:40px}
+  .ongoing-title{font-family:"Newsreader",serif;font-size:1.55rem;line-height:1.15;margin:8px 0 0}
+  .ongoing-feature .work-copy>p:not(.work-tags){font-size:1rem;max-width:720px}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
   .recovery-flow div{min-width:0;flex:1;background:var(--white);border:1px solid #c8d4e7;border-radius:9px;padding:12px}
   .recovery-flow small,.recovery-flow strong{display:block}
@@ -104,11 +130,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .recovery-flow i{align-self:center;color:var(--muted);font-style:normal}
   .recovery-flow .failed{border-color:#e8b1ac}.recovery-flow .failed strong{color:var(--red)}
   .recovery-flow .ready{border-color:#93d6ca}.recovery-flow .ready strong{color:var(--teal)}
-  .result-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:24px 0}
-  .result-cards div{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:17px}
-  .result-cards strong,.result-cards span{display:block}
-  .result-cards strong{font-family:"Newsreader",serif;font-size:1.45rem;color:var(--red);margin-bottom:5px}
-  .result-cards span{font-size:.8rem;color:var(--muted)}
+  .result-cards,.lifecycle-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:24px 0}
+  .result-cards div,.lifecycle-results div{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:17px}
+  .result-cards strong,.result-cards span,.lifecycle-results strong,.lifecycle-results span{display:block}
+  .result-cards strong,.lifecycle-results strong{font-family:"Newsreader",serif;font-size:1.45rem;margin-bottom:5px}
+  .result-cards strong{color:var(--red)}
+  .lifecycle-results strong{color:var(--blue)}
+  .result-cards span,.lifecycle-results span{font-size:.8rem;color:var(--muted)}
   .next-step{background:var(--paper-2);padding:15px 18px;border-left:3px solid var(--teal);font-size:.9rem}
-  @media(max-width:640px){.recovery-flow{display:grid;grid-template-columns:1fr}.recovery-flow i{transform:rotate(90deg);justify-self:center}.result-cards{grid-template-columns:1fr}}
+  @media(max-width:640px){.recovery-flow{display:grid;grid-template-columns:1fr}.recovery-flow i{transform:rotate(90deg);justify-self:center}.result-cards,.lifecycle-results{grid-template-columns:1fr}}
 </style>
