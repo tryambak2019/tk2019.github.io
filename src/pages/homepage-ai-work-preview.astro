@@ -10,20 +10,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
     <aside class="impact-panel" aria-label="Selected experience">
       <p class="panel-label">Selected experience</p>
-      <div><strong>Enterprise adoption</strong><span>Built an alternative to a multi-million-dollar external platform, adopted by customer-facing teams.</span></div>
+      <div><strong>Cross-business adoption</strong><span>Built a platform adopted across Business Solutions, Consumer Solutions, Network, Operations, and other teams, avoiding multimillion-dollar external-platform spend.</span></div>
       <div><strong>Platform delivery acceleration</strong><span>Reduced application build time from three months to one through reusable platform components and templates.</span></div>
-      <div><strong>Organization-wide modernization</strong><span>Led the migration of 500+ repositories serving 1,600+ developers, while standardizing shared CI/CD workflows and authentication.</span></div>
+      <div><strong>Developer-platform modernization</strong><span>Led the migration of 500+ repositories serving 1,600+ developers, while standardizing shared CI/CD workflows and authentication.</span></div>
     </aside>
-  </section>
-
-  <section id="value" class="section split-heading">
-    <div><p class="kicker">What I bring</p><h2>From business need to reliable operation.</h2></div>
-    <p>I work across requirements, architecture, implementation, and operations—and remain accountable for what happens after launch.</p>
-  </section>
-  <section class="capability-grid" aria-label="Core capabilities">
-    <article><span>01</span><h3>Enterprise AI delivery</h3><p>Generative AI, governed data access, full-stack applications, deployment, and production operations.</p></article>
-    <article><span>02</span><h3>Cloud &amp; data platforms</h3><p>GCP, AWS, Azure, Kubernetes, Spark, Kafka, BigQuery, and enterprise data pipelines.</p></article>
-    <article><span>03</span><h3>Multidisciplinary leadership</h3><p>Aligning technical teams, business stakeholders, executives, external partners, and delivery constraints.</p></article>
   </section>
 
   <section id="work" class="section work-section">
@@ -65,6 +55,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <article class="work-feature">
       <div class="work-index">01</div>
       <div class="work-copy">
+        <p class="work-tags">Agent infrastructure · BigQuery · Google Cloud</p>
+        <p>The agent shows its generated SQL for human approval before running it. Write operations are blocked, and execution stops safely if an error occurs.</p>
+        <div class="architecture-line" aria-label="System flow"><span>Question</span><i>→</i><span>Planner</span><i>→</i><span>Human approval</span><i>→</i><span>Read-only executor</span></div>
+        <div class="link-list"><a href="https://sql-execution-gate-bqjiefengq-uc.a.run.app/app/" target="_blank" rel="noreferrer">Open live demo ↗</a><a href="https://github.com/tryambak2019/sql-execution-gate" target="_blank" rel="noreferrer">Inspect architecture ↗</a></div>
+      </div>
+    </article>
+  
+    <article class="work-feature">
+      <div class="work-index">02</div>
+      <div class="work-copy">
         <p class="work-tags">Physical AI · Release validation · 2026</p>
         <p>The update passed the usual software checks, but 180 ms of added decision latency made the robot miss its pickup. The release gate caught the failure and blocked deployment.</p>
         <div class="status-line" aria-label="Release gate results"><span><b>Pass</b> Model equivalence</span><span><b>Pass</b> Throughput</span><span class="blocked"><b>Block</b> Task completion</span></div>
@@ -73,16 +73,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </article>
 
-    <article class="work-feature">
-      <div class="work-index">02</div>
-      <div class="work-copy">
-        <p class="work-tags">Agent infrastructure · BigQuery · Google Cloud</p>
-        <p>The agent shows its generated SQL for human approval before running it. Write operations are blocked, and execution stops safely if an error occurs.</p>
-        <div class="architecture-line" aria-label="System flow"><span>Question</span><i>→</i><span>Planner</span><i>→</i><span>Human approval</span><i>→</i><span>Read-only executor</span></div>
-        <div class="link-list"><a href="https://sql-execution-gate-bqjiefengq-uc.a.run.app/app/" target="_blank" rel="noreferrer">Open live demo ↗</a><a href="https://github.com/tryambak2019/sql-execution-gate" target="_blank" rel="noreferrer">Inspect architecture ↗</a></div>
-      </div>
-    </article>
-  </section>
+    </section>
 
   <section id="writing" class="section writing-section">
     <div class="split-heading"><div><p class="kicker">Writing & technical studies</p><h2>Ideas explained through mechanisms and evidence.</h2></div><p>These studies were originally published through Aggregate Intellect, founded in Toronto in 2018, as part of its A.I. Socratic Circles (AISC). The original pages were later removed, so I now host edited versions here and link to the source reports.</p></div>
@@ -102,6 +93,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 </BaseLayout>
 
 <style>
+  :global(.site-header nav a[href="#value"]){display:none}
   @media(min-width:641px){.hero-intro h1{font-size:clamp(calc(3rem - 6px),calc(6.5vw - 6px),calc(5.8rem - 6px))}}
   .work-group-heading{margin:0}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
