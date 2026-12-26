@@ -23,8 +23,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">01</div>
       <div class="work-copy">
         <p class="work-tags">Agent Substrate · llm-d · Co-design</p>
-        <h3 class="ongoing-title">KV-aware Agent Lifecycle</h3>
-        <p>Working toward an enterprise-scale integration between llm-d and Agent Substrate, so agents can release workers during long model calls, resume safely, and keep session and KV-cache state coordinated.</p>
+        <h3 class="work-title">KV-aware Agent Lifecycle</h3>
+        <p>Coordinating agent suspension, resumption and KV-cache management across llm-d and Agent Substrate.</p>
         <div class="link-list"><a href="https://github.com/llm-d/llm-d/issues/3308" target="_blank" rel="noreferrer">View public co-design roadmap ↗</a></div>
       </div>
     </article>
@@ -33,8 +33,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">02</div>
       <div class="work-copy">
         <p class="work-tags">KServe · Design collaboration</p>
-        <h3 class="ongoing-title">Hardware-aware Configuration Selection</h3>
-        <p>Contributing to the design of hardware-aware inference configuration selection, matching published configurations to cluster accelerators, ranking eligible options, and explaining the selection under deployment constraints.</p>
+        <h3 class="work-title">Hardware-aware Configuration Selection</h3>
+        <p>Co-designing accelerator-aware configuration selection and ranking in KServe.</p>
         <div class="link-list"><a href="https://github.com/kserve/kserve/issues/6277" target="_blank" rel="noreferrer">View upstream design discussion ↗</a></div>
       </div>
     </article>
@@ -47,6 +47,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">01</div>
       <div class="work-copy">
         <p class="work-tags">Agent Substrate · llm-d · Agent lifecycle · GPU inference · 2026</p>
+        <h3 class="work-title">Agent Suspension &amp; Recovery</h3>
         <p>Suspended five agents while they waited for model responses, then restored their unfinished work and completed each request once. In one paired GPU run, aggregate actor running time fell 30.3%, while application latency increased by 1.5 seconds.</p>
         <div class="lifecycle-results" aria-label="Agent lifecycle experiment results">
           <div><strong>30.3% lower</strong><span>Worker running time</span></div>
@@ -60,6 +61,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">02</div>
       <div class="work-copy">
         <p class="work-tags">SGLang · Distributed inference · B200/RDMA · 2026</p>
+        <h3 class="work-title">Elastic GPU Rank Recovery</h3>
         <p>Reduced the failure blast radius by enabling a failed GPU rank to be replaced without restarting its surviving peers.</p>
         <div class="recovery-flow" role="img" aria-label="Rank 1 fails, the survivor fences the slot, a replacement claims rank 1, both ranks reconnect, and warmup passes.">
           <div class="failed"><small>Rank 1</small><strong>Fails</strong></div><i>→</i>
@@ -76,6 +78,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">03</div>
       <div class="work-copy">
         <p class="work-tags">vLLM · GPTQ · Blackwell · 2026</p>
+        <h3 class="work-title">Blackwell GPTQ Performance</h3>
         <p>Controlled benchmarks on RTX PRO 6000 Blackwell measured two plausible GPTQ changes against their original implementations. The evidence did not support merging either proposal.</p>
         <div class="result-cards" aria-label="GPTQ benchmark outcomes">
           <div><strong>4.9× slower</strong><span>Split-K optimization</span></div>
@@ -93,6 +96,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">01</div>
       <div class="work-copy">
         <p class="work-tags">Agent infrastructure · BigQuery · Google Cloud</p>
+        <h3 class="work-title">Governed SQL Execution</h3>
         <p>The agent shows its generated SQL for human approval before running it. Write operations are blocked, and execution stops safely if an error occurs.</p>
         <div class="architecture-line" aria-label="System flow"><span>Question</span><i>→</i><span>Planner</span><i>→</i><span>Human approval</span><i>→</i><span>Read-only executor</span></div>
         <div class="link-list"><a href="https://sql-execution-gate-bqjiefengq-uc.a.run.app/app/" target="_blank" rel="noreferrer">Open live demo ↗</a><a href="https://github.com/tryambak2019/sql-execution-gate" target="_blank" rel="noreferrer">Inspect architecture ↗</a></div>
@@ -103,6 +107,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">02</div>
       <div class="work-copy">
         <p class="work-tags">Physical AI · Release validation · 2026</p>
+        <h3 class="work-title">Physical AI Release Validation</h3>
         <p>The update passed the usual software checks, but 180 ms of added decision latency made the robot miss its pickup. The release gate caught the failure and blocked deployment.</p>
         <div class="status-line" aria-label="Release gate results"><span><b>Pass</b> Model equivalence</span><span><b>Pass</b> Throughput</span><span class="blocked"><b>Block</b> Task completion</span></div>
         <p class="next-step"><strong>Next step:</strong> Validate the timing result with MuJoCo physics.</p>
@@ -127,7 +132,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .work-group-heading{margin:0}
   .work-section .work-feature{margin-top:0;padding:40px 0}
   .work-section .work-group-heading + .work-feature{margin-top:32px}
-  .ongoing-title{font-family:"Newsreader",serif;font-size:1.55rem;line-height:1.15;margin:8px 0 0}
+  .work-section .work-copy .work-title{font-family:"Newsreader",serif;font-size:1.55rem;line-height:1.15;margin:8px 0 12px}
   .ongoing-feature .work-copy>p:not(.work-tags){font-size:1rem;max-width:720px}
   .work-section .link-list{margin-top:20px}
   .recovery-flow{display:flex;align-items:stretch;gap:7px;padding:18px;margin:24px 0;background:#eaf0fa;border-radius:14px}
