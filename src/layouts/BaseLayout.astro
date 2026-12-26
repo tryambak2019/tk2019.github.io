@@ -8,13 +8,15 @@ interface Props {
   description?: string;
   currentPath?: string;
   noindex?: boolean;
+  fullWordmark?: boolean;
 }
 
 const {
   title,
   description = 'Seasoned engineering leader turning enterprise AI strategy into production systems and business results.',
   currentPath = '/',
-  noindex = false
+  noindex = false,
+  fullWordmark = false
 } = Astro.props;
 ---
 <!doctype html>
@@ -36,7 +38,7 @@ const {
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <SiteHeader currentPath={currentPath} />
+    <SiteHeader currentPath={currentPath} fullWordmark={fullWordmark} />
     <main id="top">
       <slot />
     </main>

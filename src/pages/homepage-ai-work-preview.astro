@@ -2,17 +2,17 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout noindex title="Homepage V2 Preview — Tryambak Kaushik" currentPath="/" description="Engineering leader building secure enterprise AI, cloud data platforms, and release controls for systems in production.">
+<BaseLayout fullWordmark noindex title="Homepage V2 Preview — Tryambak Kaushik" currentPath="/" description="Engineering leader building secure enterprise AI, cloud data platforms, and release controls for systems in production.">
   <section id="value" class="home-hero" aria-labelledby="hero-title">
     <div class="hero-intro">
-      <p class="eyebrow">Enterprise AI · Data platforms · Production systems</p>
-      <h1 id="hero-title">Enterprise-scale AI platforms, from architecture to <em>reliable operation.</em></h1>
+      <p class="eyebrow">15+ Years · Distributed Systems · AI Infrastructure</p>
+      <h1 id="hero-title">AI Infrastructure, Built for <em>Scale and Reliability.</em></h1>
     </div>
     <aside class="impact-panel" aria-label="Selected experience">
       <p class="panel-label">Selected experience</p>
-      <div><strong>Cross-business adoption</strong><span>Built a platform adopted across Business Solutions, Consumer Solutions, Network, Operations, and other teams, avoiding multimillion-dollar external-platform spend.</span></div>
-      <div><strong>Platform delivery acceleration</strong><span>Reduced application build time from three months to one through reusable platform components and templates.</span></div>
-      <div><strong>Developer-platform modernization</strong><span>Led the migration of 500+ repositories serving 1,600+ developers, while standardizing shared CI/CD workflows and authentication.</span></div>
+      <div><strong>Multimillion-dollar spend avoided</strong><span>Built a platform adopted across Business Solutions, Consumer Solutions, Network, Operations, and other teams.</span></div>
+      <div><strong>3× faster application builds</strong><span>Reduced build time from three months to one through reusable platform components and templates.</span></div>
+      <div><strong>500+ repositories · 1,600+ developers</strong><span>Led repository migration and standardized shared CI/CD workflows and authentication.</span></div>
     </aside>
   </section>
 
@@ -127,7 +127,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <style>
   :global(.site-header nav a[href="#value"]),
   :global(.site-header nav a[href="#writing"]){display:none}
-  .hero-intro h1{font-size:clamp(2.5rem,5vw,4rem)}
+  .home-hero{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:clamp(24px,4vw,56px);padding:56px 0 48px}
+  .hero-intro h1{font-size:clamp(2.5rem,5vw,4rem);max-width:17ch}
+  .impact-panel{padding:24px}
+  .impact-panel div{padding:14px 0}
+  .impact-panel strong{font-size:1.2rem;line-height:1.25}
+  @media(max-width:850px){.home-hero{grid-template-columns:1fr;gap:30px;padding:40px 0 36px}}
+  @media(max-width:640px){:global(.site-header .wordmark){font-size:clamp(1rem,4vw,1.35rem)}}
   .work-section{padding:72px 0 0}
   .work-group-heading{margin:0;font-size:clamp(1.875rem,3vw,2.5rem)}
   .work-section .work-feature{margin-top:0;padding:40px 0}

@@ -1,9 +1,9 @@
 ---
-const { currentPath = '/' } = Astro.props;
+const { currentPath = '/', fullWordmark = false } = Astro.props;
 const isHome = currentPath === '/';
 ---
 <header class="site-header">
-  <a class="wordmark" href="/" aria-label="Tryambak Kaushik, home">TK<span>.</span></a>
+  <a class="wordmark" href="/" aria-label="Tryambak Kaushik, home">{fullWordmark ? 'Tryambak Kaushik' : 'TK'}<span>.</span></a>
   <nav aria-label="Primary navigation">
     {isHome ? (
       <>
