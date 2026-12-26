@@ -9,7 +9,7 @@ const isHome = currentPath === '/';
       <>
         <a href="#value">What I bring</a>
         <a href="#work">Work</a>
-        <a href="#writing">Writing</a>
+        {Astro.url.pathname !== '/' && <a href="#writing">Writing</a>}
       </>
     ) : (
       <>
