@@ -17,17 +17,31 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   </section>
 
   <section id="work" class="section work-section">
-    <h2 class="work-group-heading">AI inference</h2>
+    <h2 class="work-group-heading">Ongoing AI Infrastructure Work</h2>
 
     <article class="work-feature ongoing-feature">
-      <div class="work-index">00</div>
+      <div class="work-index">01</div>
       <div class="work-copy">
-        <p class="work-tags">Ongoing work</p>
-        <h3 class="ongoing-title">Agent Substrate · llm-d · Co-design</h3>
+        <p class="work-tags">Agent Substrate · llm-d · Co-design</p>
+        <h3 class="ongoing-title">KV-aware Agent Lifecycle</h3>
         <p>Working toward an enterprise-scale integration between llm-d and Agent Substrate, so agents can release workers during long model calls, resume safely, and keep session and KV-cache state coordinated.</p>
         <div class="link-list"><a href="https://github.com/llm-d/llm-d/issues/3308" target="_blank" rel="noreferrer">View public co-design roadmap ↗</a></div>
       </div>
     </article>
+
+    <article class="work-feature ongoing-feature">
+      <div class="work-index">02</div>
+      <div class="work-copy">
+        <p class="work-tags">KServe · Design collaboration</p>
+        <h3 class="ongoing-title">Hardware-aware Configuration Selection</h3>
+        <p>Contributing to the design of hardware-aware inference configuration selection, matching published configurations to cluster accelerators, ranking eligible options, and explaining the selection under deployment constraints.</p>
+        <div class="link-list"><a href="https://github.com/kserve/kserve/issues/6277" target="_blank" rel="noreferrer">View upstream design discussion ↗</a></div>
+      </div>
+    </article>
+  </section>
+
+  <section id="inference" class="section work-section">
+    <h2 class="work-group-heading">AI inference</h2>
 
     <article class="work-feature">
       <div class="work-index">01</div>
