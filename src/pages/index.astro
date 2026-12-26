@@ -23,8 +23,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-index">01</div>
       <div class="work-copy">
         <p class="work-tags">Agent Substrate · llm-d · Co-design</p>
-        <h3 class="work-title">KV-aware Agent Lifecycle</h3>
-        <p>Coordinating agent suspension, resumption and KV-cache management across llm-d and Agent Substrate.</p>
+        <h3 class="work-title">Agent Lifecycle-aware KV Management</h3>
+        <p>Using agent session state to guide KV-cache placement and inference capacity to pace agent resumption.</p>
         <div class="link-list"><a href="https://github.com/llm-d/llm-d/issues/3308" target="_blank" rel="noreferrer">View public co-design roadmap ↗</a></div>
       </div>
     </article>
@@ -34,7 +34,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-copy">
         <p class="work-tags">KServe · Design collaboration</p>
         <h3 class="work-title">Hardware-aware Configuration Selection</h3>
-        <p>Co-designing accelerator-aware configuration selection and ranking in KServe.</p>
+        <p>Matching model-serving configurations to cluster accelerators and ranking compatible options.</p>
         <div class="link-list"><a href="https://github.com/kserve/kserve/issues/6277" target="_blank" rel="noreferrer">View upstream design discussion ↗</a></div>
       </div>
     </article>
@@ -97,7 +97,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-copy">
         <p class="work-tags">Agent infrastructure · BigQuery · Google Cloud</p>
         <h3 class="work-title">Governed SQL Execution</h3>
-        <p>The agent shows its generated SQL for human approval before running it. Write operations are blocked, and execution stops safely if an error occurs.</p>
+        <p>Enforcing human approval and read-only SQL execution with fail-closed safeguards.</p>
         <div class="architecture-line" aria-label="System flow"><span>Question</span><i>→</i><span>Planner</span><i>→</i><span>Human approval</span><i>→</i><span>Read-only executor</span></div>
         <div class="link-list"><a href="https://sql-execution-gate-bqjiefengq-uc.a.run.app/app/" target="_blank" rel="noreferrer">Open live demo ↗</a><a href="https://github.com/tryambak2019/sql-execution-gate" target="_blank" rel="noreferrer">Inspect architecture ↗</a></div>
       </div>
