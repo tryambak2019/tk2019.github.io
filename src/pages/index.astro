@@ -2,24 +2,24 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout fullWordmark title="Tryambak Kaushik — Enterprise AI & Platform Engineering" currentPath="/" description="Engineering leader building secure enterprise AI, cloud data platforms, and release controls for systems in production.">
+<BaseLayout fullWordmark title="Tryambak Kaushik | AI Infrastructure & Distributed Systems" currentPath="/" description="Engineering leader building secure enterprise AI, cloud data platforms, and release controls for systems in production.">
   <section id="value" class="home-hero" aria-labelledby="hero-title">
     <div class="hero-intro">
-      <p class="eyebrow">15+ Years · Distributed Systems · AI Infrastructure</p>
+      <p class="eyebrow">15+ Years in Engineering · Distributed Systems · AI Infrastructure</p>
       <h1 id="hero-title">AI Infrastructure, Built for <em>Scale and Reliability.</em></h1>
     </div>
     <aside class="impact-panel" aria-label="Selected experience">
       <p class="panel-label">Selected experience</p>
       <div><strong>Enterprise AI Platform Delivery</strong><span>Architected and built a natural-language analytics platform for BigQuery and secured the data governance approvals that enabled its rollout across multiple business areas.</span></div>
       <div><strong>3× faster application builds</strong><span>Reduced build time from three months to one through reusable platform components and templates.</span></div>
-      <div><strong>500+ repositories · 1,600+ platform members</strong><span>Led GitHub repository migration and standardized developer workflows, CI/CD pipelines and authentication.</span></div>
+      <div><strong>500+ repositories · 1,600+ platform&nbsp;members</strong><span>Led GitHub repository migration and standardized developer workflows, CI/CD pipelines and authentication.</span></div>
     </aside>
   </section>
 
   <section class="capabilities-summary" aria-label="Complementary capabilities">
     <article>
       <h2>Cloud &amp; Data Platforms</h2>
-      <p>GCP, AWS, Azure, Kubernetes, Spark, Kafka, BigQuery and enterprise data pipelines.</p>
+      <p>Built enterprise analytics capabilities on a 4 PB BigQuery data platform, with engineering experience across GCP, AWS, Azure, Kubernetes, Spark and Kafka.</p>
     </article>
     <article>
       <h2>Multidisciplinary Leadership</h2>
@@ -61,7 +61,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <h3 class="work-title">Agent Suspension &amp; Recovery</h3>
         <p>Suspended five agents while they waited for model responses, then restored their unfinished work and completed each request once. In one paired GPU run, aggregate actor running time fell 30.3%, while application latency increased by 1.5 seconds.</p>
         <div class="lifecycle-results" aria-label="Agent lifecycle experiment results">
-          <div><strong>30.3% lower</strong><span>Worker running time</span></div>
+          <div><strong>30.3% lower</strong><span>Aggregate actor running time</span></div>
           <div><strong>+1.5 seconds</strong><span>Application latency</span></div>
         </div>
         <div class="link-list"><a href="/writing/llm-d-agent-lifecycle/" target="_blank" rel="noopener noreferrer">Read case study ↗</a></div>
@@ -73,7 +73,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-copy">
         <p class="work-tags">SGLang · Distributed inference · B200/RDMA · 2026</p>
         <h3 class="work-title">Elastic GPU Rank Recovery</h3>
-        <p>Reduced the failure blast radius by enabling a failed GPU rank to be replaced without restarting its surviving peers.</p>
+        <p>Enabled replacement of a failed GPU rank without restarting surviving peers, reducing the scope of distributed inference failures.</p>
         <div class="recovery-flow" role="img" aria-label="Rank 1 fails, the survivor fences the slot, a replacement claims rank 1, both ranks reconnect, and warmup passes.">
           <div class="failed"><small>Rank 1</small><strong>Fails</strong></div><i>→</i>
           <div><small>Survivor</small><strong>Fences slot</strong></div><i>→</i>
@@ -108,7 +108,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="work-copy">
         <p class="work-tags">Agent infrastructure · BigQuery · Google Cloud</p>
         <h3 class="work-title">Governed SQL Execution</h3>
-        <p>Enforcing human approval and read-only SQL execution with fail-closed safeguards.</p>
+        <p>Requires human approval before executing AI-generated SQL, blocks write operations and stops safely on errors.</p>
         <div class="architecture-line" aria-label="System flow"><span>Question</span><i>→</i><span>Planner</span><i>→</i><span>Human approval</span><i>→</i><span>Read-only executor</span></div>
         <div class="link-list"><a href="https://sql-execution-gate-bqjiefengq-uc.a.run.app/app/" target="_blank" rel="noreferrer">Open live demo ↗</a><a href="https://github.com/tryambak2019/sql-execution-gate" target="_blank" rel="noreferrer">Inspect source ↗</a></div>
       </div>
@@ -154,6 +154,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .impact-panel strong{font-size:1.2rem;line-height:1.25}
   @media(max-width:850px){.home-hero{grid-template-columns:1fr;gap:30px;padding:40px 0 36px}}
   @media(max-width:640px){:global(.site-header .wordmark){font-size:clamp(1rem,4vw,1.35rem)}}
+  @media(min-width:380px) and (max-width:640px){
+    :global(.site-header nav){gap:12px}
+    :global(.site-header nav a[href="#work"]){display:inline-block}
+  }
   .work-section{padding:72px 0 0}
   .work-group-heading{margin:0;font-size:clamp(1.875rem,3vw,2.5rem)}
   .work-section .work-feature{margin-top:0;padding:40px 0}
