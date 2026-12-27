@@ -1,5 +1,5 @@
 ---
-const { currentPath = '/', fullWordmark = false } = Astro.props;
+const { currentPath = '/', fullWordmark = false, resumePath = '/assets/docs/resume.pdf' } = Astro.props;
 const isHome = currentPath === '/';
 ---
 <header class="site-header">
@@ -19,6 +19,6 @@ const isHome = currentPath === '/';
         <a href="/aisc/rl/">RL</a>
       </>
     )}
-    <a class="nav-cta" href="/assets/docs/resume.pdf" target="_blank" rel="noreferrer">Résumé <span aria-hidden="true">↗</span></a>
+    <a class="nav-cta" href={resumePath} target="_blank" rel="noreferrer">Résumé <span aria-hidden="true">↗</span></a>
   </nav>
 </header>
